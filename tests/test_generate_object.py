@@ -282,3 +282,25 @@ def test_additional_outputs_are_collected(inner, outputs):
             max_repairs=0,
             outputs=outputs,
         )
+
+
+@pytest.mark.parametrize("inner", [False, True])
+def test_missing_additional_output_is_left_to_parser(inner):
+    """Collect an optional file if present without requiring it before parsing."""
+    backend = RecordingBackend()
+    result = agents.generate_object(
+        "Produce answer.json",
+        {},
+        "answer.json",
+        parse=parse,
+        agent=AgentSpec(
+            kind="oracle", solution="echo '{\"accepted\":true}' > answer.json"
+        ),
+        backend=backend,
+        inner_loop_validation=inner,
+        max_attempts=1,
+        max_repairs=0,
+        outputs=("optional.json",),
+    )
+    assert result == {"accepted": True}
+    assert backend.tasks[0].outputs == ("answer.json", "optional.json")

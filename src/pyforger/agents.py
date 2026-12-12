@@ -12,7 +12,13 @@ import json
 from collections.abc import Callable, Mapping
 from typing import Any, TypeVar
 
-from pyforger.agent_backend import AgentBackend, AgentSpec, Network, WorkspaceTask
+from pyforger.agent_backend import (
+    AgentBackend,
+    AgentRunResult,
+    AgentSpec,
+    Network,
+    WorkspaceTask,
+)
 from pyforger.agent_backends import require_inner_loop_validation
 from pyforger.agent_diagnostics import (
     ArtifactSafetyError,
@@ -46,6 +52,28 @@ def execute_source(
 ) -> list[str]:
     """Replay retained source on a backend without any agent or model call."""
     return _default(backend).execute_program(code, item, timeout_s)
+
+
+def _run_validated(
+    executor: AgentBackend,
+    task: WorkspaceTask,
+    agent: AgentSpec,
+    *,
+    validate: Callable[[dict[str, bytes]], Measurement],
+    max_repairs: int,
+    require_outputs: bool = True,
+) -> AgentRunResult:
+    require_inner_loop_validation(executor)
+    run_validated = getattr(executor, "run_agent_validated", None)
+    if not callable(run_validated):
+        raise NotImplementedError(
+            f"{executor.name} does not support same-session validated generation"
+        )
+    options = {} if require_outputs else {"require_outputs": False}
+    result: AgentRunResult = run_validated(
+        task, agent, validate=validate, max_repairs=max_repairs, **options
+    )
+    return result
 
 
 def generate_files(
@@ -84,13 +112,9 @@ def generate_files(
     if validate is None:
         result = executor.run_agent(task, agent)
     else:
-        require_inner_loop_validation(executor)
-        run_validated = getattr(executor, "run_agent_validated", None)
-        if not callable(run_validated):
-            raise NotImplementedError(
-                f"{executor.name} does not support same-session validated generation"
-            )
-        result = run_validated(task, agent, validate=validate, max_repairs=max_repairs)
+        result = _run_validated(
+            executor, task, agent, validate=validate, max_repairs=max_repairs
+        )
     if result.status != "completed":
         raise RuntimeError(f"Agent run failed: {result.status}; {result.diagnostics}")
     missing = [name for name in outputs if name not in result.files]
@@ -127,7 +151,8 @@ def generate_object(
 
     ``outputs`` declares additional workspace files the agent may create or
     edit and have collected alongside ``output_name`` (which stays required);
-    it defaults to just ``output_name`` for backward compatibility.
+    extra files are passed to ``parse`` when present. By default only
+    ``output_name`` is collected.
     """
     declared_outputs = tuple(outputs or ())
     if output_name not in declared_outputs:
@@ -146,7 +171,6 @@ def generate_object(
         raise ValueError("max_attempts must be a positive integer")
     if type(max_repairs) is not int or max_repairs < 0:
         raise ValueError("max_repairs must be a nonnegative integer")
-    executor = _default(backend)
     if inner_loop_validation:
         require_inner_loop_validation(executor)
     workspace = dict(files)
@@ -182,41 +206,37 @@ def generate_object(
 
     def generate(request: str) -> dict[str, bytes]:
         nonlocal verdict
+        task = WorkspaceTask(
+            instruction=request,
+            files=dict(workspace),
+            outputs=declared_outputs,
+            packages=packages,
+            network=network,
+            timeout_s=timeout_s,
+        )
         if inner_loop_validation:
             try:
-                return generate_files(
-                    request,
-                    workspace,
-                    declared_outputs,
-                    agent=agent,
-                    backend=executor,
-                    packages=packages,
-                    network=network,
-                    timeout_s=timeout_s,
+                result = _run_validated(
+                    executor,
+                    task,
+                    agent,
                     validate=validate,
                     max_repairs=max_repairs,
+                    require_outputs=declared_outputs == (output_name,),
                 )
             except ValidationExhausted as exc:
                 parsed.clear()
                 verdict = exc.measurement
                 return dict(exc.output)
-        result = executor.run_agent(
-            WorkspaceTask(
-                instruction=request,
-                files=dict(workspace),
-                outputs=declared_outputs,
-                packages=packages,
-                network=network,
-                timeout_s=timeout_s,
-            ),
-            agent,
-        )
+        else:
+            result = executor.run_agent(task, agent)
         if result.status != "completed":
             raise RuntimeError(
                 f"Agent run failed: {result.status}; {result.diagnostics}"
             )
         files = {name: input_bytes(value) for name, value in result.files.items()}
-        validate(files)
+        if not inner_loop_validation:
+            validate(files)
         return files
 
     def revise(request: str, attempt: GenerationAttempt[str, dict[str, bytes]]) -> str:
