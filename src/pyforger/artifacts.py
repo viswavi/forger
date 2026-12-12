@@ -10,8 +10,9 @@ import shutil
 import stat
 import tempfile
 import weakref
+from collections.abc import Iterator
+from io import BufferedReader
 from pathlib import Path, PureWindowsPath
-from typing import BinaryIO
 
 from pydantic import BaseModel, ConfigDict, PrivateAttr, StrictInt, model_validator
 
@@ -84,9 +85,9 @@ def _digest(files: tuple[ArtifactFile, ...]) -> str:
     ).hexdigest()
 
 
-def _open_file(path: Path) -> BinaryIO:
+def _open_file(path: Path) -> BufferedReader:
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
-    stream = os.fdopen(os.open(path, flags), "rb")
+    stream = open(os.open(path, flags), "rb")
     info = os.fstat(stream.fileno())
     if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
         stream.close()
@@ -307,6 +308,7 @@ class FileInput(BaseModel):
 
     @model_validator(mode="after")
     def validate_input(self) -> FileInput:
+        """Normalize the path and validate the supplied manifest fields."""
         object.__setattr__(self, "source", _normalize_root(self.source))
         if self.size < 0:
             raise ValueError("File size must be nonnegative")
@@ -330,7 +332,7 @@ class FileInput(BaseModel):
         entry = next(f for f in ref.files if f.path == relative)
         return cls(source=path, size=entry.size, sha256=entry.sha256)
 
-    def chunks(self):
+    def chunks(self) -> Iterator[bytes]:
         """Verify before yielding, then detect concurrent source mutation."""
         _directory(self.source.parent)
         with _open_file(self.source) as stream:
@@ -363,6 +365,7 @@ class FileInput(BaseModel):
                 target.write(chunk)
 
     def cache_key(self) -> object:
+        """Return the verified content identity for cache lookup."""
         for _ in self.chunks():
             pass
         return (self.size, self.sha256)
@@ -433,6 +436,7 @@ class OwnedFileInput(FileInput):
 
     @classmethod
     def snapshot(cls, path: Path) -> OwnedFileInput:
+        """Copy verified content into an owned private file."""
         fd, name = tempfile.mkstemp(prefix="forger-output-")
         os.close(fd)
         destination = Path(name)

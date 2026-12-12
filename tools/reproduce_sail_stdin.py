@@ -48,6 +48,7 @@ LOG_LOCK = threading.Lock()
 
 
 def log(event, **fields):
+    """Emit a structured probe event."""
     with LOG_LOCK:
         print(
             json.dumps(
@@ -58,12 +59,14 @@ def log(event, **fields):
 
 
 def launch(target):
+    """Launch the guest process for the probe."""
     thread = threading.Thread(target=target, daemon=True)
     thread.start()
     return thread
 
 
 def bounded_call(call, timeout):
+    """Wait for an operation within the probe deadline."""
     result = queue.Queue()
 
     def run():
@@ -83,6 +86,7 @@ def bounded_call(call, timeout):
 
 
 def probe(args, index, results):
+    """Exercise a single Sail transport probe."""
     box = None
     status = "error"
     try:
@@ -220,6 +224,7 @@ def probe(args, index, results):
 
 
 def main():
+    """Run the command-line probe and report its status."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--app", default="forger")
     parser.add_argument("--sizes", default="395385,421298,1100000")
@@ -271,7 +276,10 @@ def main():
         "summary",
         statuses=statuses,
         native_stall_confirmed=False,
-        note="Failures require investigation; intentional pauses are not infrastructure evidence.",
+        note=(
+            "Failures require investigation; intentional pauses are not infrastructure "
+            "evidence."
+        ),
     )
     return 0 if all(s == "passed" for s in statuses) else 1
 

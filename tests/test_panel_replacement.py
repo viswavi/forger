@@ -1,11 +1,15 @@
+"""Exercise panel replacement order, budgets, and failure handling."""
+
 import threading
 import time
 
 import pytest
+
 from pyforger.evaluation import evaluate_panel
 
 
 def test_bounded_per_model_replacements_and_concurrency():
+    """Verify bounded per model replacements and concurrency."""
     lock = threading.Lock()
     active = peak = 0
 
@@ -40,6 +44,8 @@ def test_bounded_per_model_replacements_and_concurrency():
 
 
 def test_single_replacement_keeps_logical_id_and_original_evidence():
+    """Verify single replacement keeps logical id and original evidence."""
+
     def run(model, identity):
         failed = identity == "model-0-trial-0"
         return {
@@ -65,6 +71,7 @@ def test_single_replacement_keeps_logical_id_and_original_evidence():
 
 
 def test_default_shape_and_no_predicate_calls():
+    """Verify default shape and no predicate calls."""
     result = evaluate_panel(
         ["a"],
         lambda *_: {"passed": False},
@@ -76,6 +83,7 @@ def test_default_shape_and_no_predicate_calls():
 
 @pytest.mark.parametrize("value", [{}, {"passed": "false"}])
 def test_malformed_grade_not_retried(value):
+    """Verify malformed grade not retried."""
     calls = []
 
     def run(*args):
@@ -94,6 +102,8 @@ def test_malformed_grade_not_retried(value):
 
 
 def test_callback_exception_propagates_not_reclassified():
+    """Verify callback exception propagates not reclassified."""
+
     def run(*_):
         raise TimeoutError("caller deadline")
 
@@ -108,6 +118,8 @@ def test_callback_exception_propagates_not_reclassified():
 
 
 def test_replacement_exception_retains_prior_partial_evidence():
+    """Verify replacement exception retains prior partial evidence."""
+
     def run(model, identity):
         if "replacement" in identity:
             error = TimeoutError("deadline exhausted")

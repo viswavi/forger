@@ -21,20 +21,25 @@ class _PrivateStorage:
         self.cleanup = weakref.finalize(self, path.unlink, missing_ok=True)
 
 
-class _JournalReference(dict):
+_JournalMemo = dict[tuple[str, int, str] | tuple[str, int, str, int], dict[str, Any]]
+
+
+class _JournalReference(dict[str, Any]):
+    _storage: _PrivateStorage
     __slots__ = ("__weakref__", "_sealed", "_storage")
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+    def __init__(self, reference: dict[str, Any]) -> None:
+        super().__init__(reference)
         self._sealed = tuple(sorted(self.items()))
 
 
-_PRIVATE_JOURNALS: weakref.WeakValueDictionary[int, _JournalReference] = (
-    weakref.WeakValueDictionary()
-)
+_PRIVATE_JOURNALS: weakref.WeakValueDictionary[
+    int, _JournalReference
+] = weakref.WeakValueDictionary()
 
 
 def is_private_reference(value: Any) -> bool:
+    """Check that the reference retains its original private capability."""
     return (
         isinstance(value, _JournalReference)
         and _PRIVATE_JOURNALS.get(id(value)) is value
@@ -45,14 +50,15 @@ def is_private_reference(value: Any) -> bool:
 class EvidenceJournal:
     """Constant-size controller state, with one JSON event per durable line."""
 
-    def __init__(self, specs: Iterable[Any] = ()):
+    def __init__(self, specs: Iterable[Any] = ()) -> None:
+        """Create a private journal and snapshot known model credentials."""
         fd, name = tempfile.mkstemp(prefix="forger-evidence-", suffix=".jsonl")
         os.close(fd)
         self.path = Path(name)
         self._storage = _PrivateStorage(self.path)
         self.clean = sanitizer(specs)
         self._digest = hashlib.sha256()
-        self.ref = {
+        self.ref: dict[str, Any] = {
             "path": name,
             "size": 0,
             "sha256": self._digest.hexdigest(),
@@ -60,6 +66,7 @@ class EvidenceJournal:
         }
 
     def append(self, event: Any) -> None:
+        """Sanitize and persist a single SDK event."""
         self.append_sanitized(
             self.clean(
                 event if isinstance(event, dict) else event.model_dump(mode="json")
@@ -82,6 +89,7 @@ class EvidenceJournal:
         )
 
     def trajectory(self) -> dict[str, Any]:
+        """Return a frozen reference to the current journal prefix."""
         snapshot = _JournalReference(self.ref)
         snapshot._storage = self._storage
         _PRIVATE_JOURNALS[id(snapshot)] = snapshot
@@ -145,6 +153,7 @@ def iter_trajectory_events(
 
 
 def journal_events(events: Iterable[Any], specs: Iterable[Any]) -> dict[str, Any]:
+    """Persist an iterable of events and return its journal reference."""
     journal = EvidenceJournal(specs)
     for event in events:
         journal.append(event)
@@ -165,18 +174,19 @@ def evidence_file_chunks(chunks: Iterable[bytes]) -> tuple[dict[str, Any], str]:
             tail = (tail + chunk)[-32000:]
         stream.flush()
         os.fsync(stream.fileno())
-    ref = _JournalReference(path=name, size=size, sha256=digest.hexdigest())
+    ref = _JournalReference({"path": name, "size": size, "sha256": digest.hexdigest()})
     ref._storage = _PrivateStorage(Path(name))
     _PRIVATE_JOURNALS[id(ref)] = ref
     return {"evidence_file": ref}, tail.decode("utf-8", errors="replace")[-8000:]
 
 
 def evidence_file(text: str) -> dict[str, Any]:
+    """Persist text as privately owned evidence."""
     return evidence_file_chunks([text.encode()])[0]
 
 
 def materialize_journals(
-    value: Any, output: Path, specs: Iterable[Any], _memo: dict | None = None
+    value: Any, output: Path, specs: Iterable[Any], _memo: _JournalMemo | None = None
 ) -> Any:
     """Relocate only provenance-verified private journals into a trial directory."""
     if _memo is None:
@@ -190,7 +200,11 @@ def materialize_journals(
         if key == "evidence_file":
             if not is_private_reference(item):
                 raise ValueError("Unknown private evidence file")
-            identity = (item["path"], item["size"], item["sha256"])
+            identity: tuple[str, int, str] | tuple[str, int, str, int] = (
+                item["path"],
+                item["size"],
+                item["sha256"],
+            )
             if identity not in _memo:
                 destination = output / "agent/logs" / (item["sha256"] + ".txt")
                 destination.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -288,7 +302,7 @@ def publish_private_evidence(value: Any, output: Path) -> Any:
     Unrelated objects and portable/external schema-shaped references are preserved;
     only exact in-process identity capabilities authorize filesystem reads.
     """
-    memo: dict = {}
+    memo: _JournalMemo = {}
 
     def publish(item: Any) -> Any:
         if isinstance(item, dict):

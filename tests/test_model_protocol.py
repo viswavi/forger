@@ -212,6 +212,7 @@ def test_responses_missing_optional_metadata(endpoint):
 
 @pytest.mark.parametrize("mode", ["chat", "responses"])
 def test_real_native_cost_and_cache_metadata(endpoint, mode):
+    """Verify real native cost and cache metadata."""
     base, _ = endpoint
     model = Model("openai/gpt-4o", api_key="test", api_base=base, api_mode=mode)
     result = model.generate("hello")
@@ -237,6 +238,7 @@ def test_native_cache_write_canonical_details_and_legacy_fallback(
     """Real LiteLLM usage retains canonical cache writes, including explicit zero."""
     from litellm import ModelResponse
     from litellm.types.utils import Usage as LiteLLMUsage
+
     from pyforger.acquire.model import _extract_usage
 
     native_usage = LiteLLMUsage(

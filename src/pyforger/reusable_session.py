@@ -10,11 +10,13 @@ import threading
 import time
 import traceback
 import uuid
+from collections.abc import Callable
 from contextlib import ExitStack
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Self
+from typing import Any, Self, cast
 
+from pyforger._sdk_install import SDK_REQUIREMENT, TOOLS_REQUIREMENT
 from pyforger.agent_backend import AgentRunResult, AgentSpec, WorkspaceTask
 from pyforger.agent_backends import require_learner_runtime
 from pyforger.sail_provision import create_sailbox
@@ -27,6 +29,7 @@ class _DeadlineBudget(SessionBudget):
     def __init__(
         self, agent: AgentSpec, task: WorkspaceTask, deadline: float | None
     ) -> None:
+        """Set the absolute deadline for this retained conversation."""
         super().__init__(agent.max_iterations, task.timeout_s)
         self.deadline = (
             deadline if deadline is not None else self._started + task.timeout_s
@@ -63,6 +66,7 @@ class ReusableSession:
     supports_science_rl_tools: bool
 
     def __init__(self, backend: Any, *, deadline: float | None = None) -> None:
+        """Store backend policy without provisioning a workspace."""
         if deadline is not None and not math.isfinite(deadline):
             raise ValueError("deadline must be a finite absolute monotonic time")
         self._backend = backend
@@ -73,7 +77,9 @@ class ReusableSession:
         self._agent: AgentSpec | None = None
         self._policy: Any = None
         self._budget: Any = None
-        self._runner: Any = None
+        self._runner: Callable[
+            [WorkspaceTask, AgentSpec, Any, int], AgentRunResult
+        ] | None = None
         self._diagnostics: dict[str, Any] = {}
         self._credential_values: set[str] = set()
         self.name = backend.name
@@ -85,11 +91,13 @@ class ReusableSession:
             setattr(self, capability, getattr(backend, capability, False))
 
     def __enter__(self) -> Self:
+        """Enter the reusable session without starting a turn."""
         if self._closed:
             raise RuntimeError("Agent session is closed")
         return self
 
     def __exit__(self, *args: object) -> None:
+        """Close the reusable session and preserve any active error."""
         if isinstance(args[1], BaseException):
             self._close_after_error(args[1])
         else:
@@ -103,7 +111,7 @@ class ReusableSession:
         self, code: str, item: dict[str, Any], timeout_s: float
     ) -> list[str]:
         """Replay independently; retained author state must not enter evaluation."""
-        return self._backend.execute_program(code, item, timeout_s)
+        return cast(list[str], self._backend.execute_program(code, item, timeout_s))
 
     def close(self) -> None:
         """Release owned resources once; do not race an active generation call."""
@@ -149,7 +157,7 @@ class ReusableSession:
         from pyforger.agent_diagnostics import sanitizer
 
         retained = sanitizer([], secrets=self._credential_values)(retained)
-        exc.diagnostics = retained
+        setattr(exc, "diagnostics", retained)
 
     def run_agent(self, task: WorkspaceTask, agent: AgentSpec) -> AgentRunResult:
         """Continue the retained conversation with this task's inputs."""
@@ -195,7 +203,8 @@ class ReusableSession:
                 not self._compatible(agent) or policy != self._policy
             ):
                 raise ValueError(
-                    "Reusable session requires the same agent kind/tools, packages and network"
+                    "Reusable session requires the same agent kind/tools, "
+                    "packages and network"
                 )
             from pyforger.agent_diagnostics import credential_values
 
@@ -204,7 +213,7 @@ class ReusableSession:
             previous = self._diagnostics.get("current_trajectory")
             if previous is not None:
                 self._diagnostics.setdefault("session_calls", []).append(previous)
-            current = {
+            current: dict[str, Any] = {
                 "call_id": uuid.uuid4().hex,
                 "turn_id": None,
                 "conversation_id": None,
@@ -229,6 +238,7 @@ class ReusableSession:
                     self._budget.deadline, call_started + task.timeout_s
                 )
                 self._budget.remaining_s()
+                assert self._runner is not None
                 result = self._runner(task, agent, validate, max_repairs)
                 result.usage["call_id"] = current["call_id"]
                 self._diagnostics["usage"] = result.usage
@@ -253,6 +263,8 @@ class ReusableSession:
 
 
 class LocalSession(ReusableSession):
+    """Retain an SDK or oracle session in a local workspace."""
+
     def _initialize(self, task: WorkspaceTask, agent: AgentSpec) -> Any:
         from pyforger.agent_session import run_validated_session
         from pyforger.local_backend import _collect, _materialize, _ScriptSession
@@ -283,7 +295,7 @@ class LocalSession(ReusableSession):
                 )
             return deadline_llm(llm, self._budget)
 
-        session = (
+        session: Any = (
             self._backend._sdk_session(root, task, agent, budget=self._budget)
             if agent.kind == "openhands-sdk"
             else _ScriptSession(root, agent, self._budget)
@@ -333,7 +345,7 @@ class LocalSession(ReusableSession):
             )
             return AgentRunResult(
                 status="completed",
-                files=result.output,
+                files=dict(result.output),
                 validation_attempts=result.attempts if validate is not None else (),
                 trajectory=retained,
                 usage=sdk_usage(session, baseline)
@@ -349,6 +361,8 @@ class LocalSession(ReusableSession):
 
 
 class SailSession(ReusableSession):
+    """Retain a conversation and workspace in Sail."""
+
     def _initialize(self, task: WorkspaceTask, agent: AgentSpec) -> Any:
         import sail
 
@@ -362,14 +376,13 @@ class SailSession(ReusableSession):
             for key, value in agent.kwargs.items()
         ):
             raise ValueError(
-                "Sail agents do not accept SDK overrides that could introduce host tools"
+                "Sail agents do not accept SDK overrides that could "
+                "introduce host tools"
             )
         for name in (*task.files, *task.outputs):
             workspace_path(name)
         image = sail.Image.from_registry(self._backend.image)
         if agent.kind == "openhands-sdk":
-            from pyforger.sail_sdk import SDK_REQUIREMENT, TOOLS_REQUIREMENT
-
             image = image.pip_install(SDK_REQUIREMENT, TOOLS_REQUIREMENT)
         if task.packages:
             image = image.pip_install(*task.packages)

@@ -1,12 +1,12 @@
 """Own native asynchronous work through cancellation and mandatory cleanup."""
-
 from __future__ import annotations
 
 import asyncio
 import contextvars
 import time
+from collections.abc import Callable, Coroutine, Iterator
 from contextlib import contextmanager
-from typing import Any, Callable, Coroutine, Iterator, TypeVar, cast
+from typing import Any, TypeVar, cast
 from weakref import WeakKeyDictionary
 
 CLEANUP_GRACE_S = 45.0
@@ -18,6 +18,7 @@ _T = TypeVar("_T")
 
 
 def remaining(deadline: float | None) -> float | None:
+    """Return the time left or raise when the deadline has expired."""
     if deadline is None:
         return None
     value = deadline - time.monotonic()
@@ -28,6 +29,7 @@ def remaining(deadline: float | None) -> float | None:
 
 @contextmanager
 def owned_tasks() -> Iterator[set[asyncio.Task[Any]]]:
+    """Track tasks spawned by the current native operation."""
     loop = asyncio.get_running_loop()
     if loop not in _FACTORIES:
         previous = loop.get_task_factory()
@@ -64,6 +66,7 @@ def owned_tasks() -> Iterator[set[asyncio.Task[Any]]]:
 
 
 def task_snapshot(tasks: set[asyncio.Task[Any]]) -> list[dict[str, Any]]:
+    """Capture task state and stack locations without locals."""
     rows = []
     for task in tasks:
         coro = task.get_coro()
@@ -86,7 +89,10 @@ def task_snapshot(tasks: set[asyncio.Task[Any]]) -> list[dict[str, Any]]:
 
 
 class HarborCleanupError(RuntimeError):
+    """Report failure to settle owned native tasks."""
+
     def __init__(self, message: str, **diagnostics: Any) -> None:
+        """Attach cleanup details to the reported error."""
         super().__init__(message)
         self.diagnostics = {
             "cleanup": "failed",
@@ -98,6 +104,7 @@ class HarborCleanupError(RuntimeError):
 async def settle(
     tasks: set[asyncio.Task[Any]], end: float, root: asyncio.Task[Any]
 ) -> None:
+    """Wait for owned tasks to settle within the cleanup grace period."""
     initial = task_snapshot({task for task in tasks if not task.done()})
     while pending := {task for task in tasks if not task.done()}:
         left = end - time.monotonic()
@@ -139,6 +146,7 @@ async def settle(
 async def run_owned(
     operation: Callable[[], Coroutine[Any, Any, _T]], deadline: float | None
 ) -> _T:
+    """Run a native operation and settle its tasks on success or failure."""
     remaining(deadline)
     with owned_tasks() as tasks:
         root = asyncio.create_task(operation())

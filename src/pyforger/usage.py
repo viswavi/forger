@@ -24,7 +24,11 @@ def _cost_value(value: Any) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     number = float(value)
-    return number if number == number and abs(number) != float("inf") and number >= 0 else None
+    return (
+        number
+        if number == number and abs(number) != float("inf") and number >= 0
+        else None
+    )
 
 
 def _normalize_usage(value: Any) -> dict[str, Any]:
@@ -48,11 +52,14 @@ def _normalize_usage(value: Any) -> dict[str, Any]:
 def usage_record(
     value: dict[str, Any] | None = None, *, zero: bool = False
 ) -> dict[str, Any]:
+    """Normalize usage and attach a call identifier."""
     normalized = _normalize_usage(value)
     if zero:
         for key in TOKENS:
             normalized[key] = 0 if normalized[key] is None else normalized[key]
-        normalized["cost_usd"] = 0.0 if normalized["cost_usd"] is None else normalized["cost_usd"]
+        normalized["cost_usd"] = (
+            0.0 if normalized["cost_usd"] is None else normalized["cost_usd"]
+        )
         source = value if isinstance(value, dict) else {}
         normalized["cost_complete"] = source.get("cost_complete") is not False
     return {
@@ -64,6 +71,7 @@ def usage_record(
 def combine_usage(
     values: list[dict[str, Any]], *, call_id: str | None = None
 ) -> dict[str, Any]:
+    """Combine token and cost records from multiple calls."""
     result = usage_record(zero=True)
     if call_id is not None:
         result["call_id"] = call_id
@@ -96,6 +104,7 @@ def _sdk_metrics(session: Any) -> dict[str, Any]:
 
 
 def sdk_snapshot(session: Any) -> dict[str, Any]:
+    """Snapshot the SDK metrics needed to measure a single call."""
     return {
         key: {
             "identity": id(metrics),
@@ -110,6 +119,7 @@ def sdk_snapshot(session: Any) -> dict[str, Any]:
 def sdk_usage(
     session: Any, baseline: dict[str, Any] | None = None, *, incomplete: bool = False
 ) -> dict[str, Any]:
+    """Return the usage delta from an SDK metrics snapshot."""
     baseline = baseline or {}
     parts = []
     for key, metrics in _sdk_metrics(session).items():

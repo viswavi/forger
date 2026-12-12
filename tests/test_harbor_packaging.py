@@ -9,6 +9,7 @@ from pyforger.harbor_backend import _package
 
 
 def test_separate_root_verifier_never_builds_private_material_into_agent(tmp_path):
+    """Verify separate root verifier never builds private material into agent."""
     task = WorkspaceTask(
         instruction="submit",
         files={"public.txt": "observations"},
@@ -39,6 +40,7 @@ def test_separate_root_verifier_never_builds_private_material_into_agent(tmp_pat
 
 
 def test_host_trusted_helper_is_only_in_separate_verifier_image(tmp_path):
+    """Verify host trusted helper is only in separate verifier image."""
     task = WorkspaceTask(
         instruction="submit",
         files={"public.txt": "x"},
@@ -66,6 +68,7 @@ def test_host_trusted_helper_is_only_in_separate_verifier_image(tmp_path):
 
 
 def test_verifier_root_bootstrap_executes_without_submitted_imports(tmp_path):
+    """Verify verifier root bootstrap executes without submitted imports."""
     import ast
 
     task = WorkspaceTask(
@@ -86,6 +89,7 @@ def test_verifier_root_bootstrap_executes_without_submitted_imports(tmp_path):
 
 
 def test_public_custom_tokenizer_is_built_without_credentials(tmp_path):
+    """Verify public custom tokenizer is built without credentials."""
     from pyforger.acquire.model import Model
 
     model = Model("openai/gpt-4o", custom_tokenizer="meta-models/Muse-Glimmer-30B")
@@ -102,6 +106,7 @@ def test_public_custom_tokenizer_is_built_without_credentials(tmp_path):
 
 
 def test_empty_public_inputs_have_no_docker_copy_from_missing_directory(tmp_path):
+    """Verify empty public inputs have no docker copy from missing directory."""
     task = WorkspaceTask(
         instruction="submit",
         files={},
@@ -121,6 +126,7 @@ def test_empty_public_inputs_have_no_docker_copy_from_missing_directory(tmp_path
 def test_native_packaging_rejects_reference_credentials_before_creating_artifacts(
     tmp_path, monkeypatch
 ):
+    """Reject leaked reference credentials before writing task artifacts."""
     import pytest
 
     from pyforger.agent_diagnostics import ArtifactSafetyError
@@ -152,6 +158,7 @@ def test_native_packaging_rejects_reference_credentials_before_creating_artifact
 
 
 def test_native_agent_budget_is_configured_independently_of_environment_setup(tmp_path):
+    """Verify native agent budget is configured independently of environment setup."""
     from pyforger.harbor import HarborRequest, HarborTaskRunner
 
     task = WorkspaceTask(
@@ -179,6 +186,7 @@ def test_native_agent_budget_is_configured_independently_of_environment_setup(tm
 
 
 def test_agent_image_uses_shared_exact_sdk_sources_with_git(tmp_path):
+    """Verify agent image uses shared exact sdk sources with git."""
     from pyforger.sail_sdk import SDK_REQUIREMENT, TOOLS_REQUIREMENT
 
     artifact = _package(

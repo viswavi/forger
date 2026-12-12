@@ -9,6 +9,7 @@ from pyforger._sail_terminal import main
 
 
 def exercise():
+    """Exercise the native terminal protocol inside a disposable container."""
     incoming, outgoing = queue.Queue(), queue.Queue()
 
     class Mailbox:
@@ -40,7 +41,9 @@ def exercise():
 
     try:
         result = command(
-            'id -u; id -g; test -z "$SERVICE_CREDENTIAL" && echo clean-env; cat /private/key 2>/dev/null || echo private-denied; cat /proc/1/environ 2>/dev/null || echo proc-denied',
+            'id -u; id -g; test -z "$SERVICE_CREDENTIAL" && echo clean-env; cat '
+            "/private/key 2>/dev/null || echo private-denied; cat /proc/1/environ "
+            "2>/dev/null || echo proc-denied",
             timeout=5,
         )
         assert "clean-env" in text(result)
@@ -65,7 +68,8 @@ def exercise():
         command("C-c", is_input=True, timeout=2)
         assert "recovered" in text(command("echo recovered", timeout=2))
         command(
-            "nohup sh -c 'sleep 1; echo background > job.log' >/dev/null 2>&1 & echo $! >job.pid",
+            "nohup sh -c 'sleep 1; echo background > job.log' >/dev/null 2>&1 & "
+            "echo $! >job.pid",
             timeout=2,
         )
         time.sleep(1.5)
@@ -79,6 +83,7 @@ def exercise():
     assert not worker.is_alive() and not errors, errors
     # Exercise the SDK's supported grant API directly, not a Forger wire feature.
     from types import SimpleNamespace
+
     from openhands.sdk.conversation.secret_registry import SecretRegistry
     from openhands.tools.terminal.definition import TerminalAction
     from openhands.tools.terminal.impl import TerminalExecutor
@@ -103,6 +108,7 @@ if __name__ == "__main__":
 
 
 def test_native_terminal_fails_closed_without_boundary():
+    """Verify native terminal fails closed without boundary."""
     import pytest
 
     with pytest.raises(PermissionError):
@@ -110,6 +116,7 @@ def test_native_terminal_fails_closed_without_boundary():
 
 
 def test_native_terminal_container():
+    """Verify native terminal container."""
     import shutil
     import subprocess
     import sys
@@ -143,11 +150,15 @@ def test_native_terminal_container():
             image,
             "sh",
             "-c",
-            "mkdir /work /private; chmod 700 /private; echo service-only-sentinel >/private/key; "
-            "chown 65534:65534 /work; setpriv --reuid=65534 --regid=65534 --clear-groups "
+            "mkdir /work /private; chmod 700 /private; echo service-only-sentinel "
+            ">/private/key; "
+            "chown 65534:65534 /work; setpriv --reuid=65534 --regid=65534 "
+            "--clear-groups "
             "--no-new-privs --bounding-set=-all --inh-caps=-all --ambient-caps=-all "
-            "env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/work PYTHONPATH=/code/src:/deps "
-            "LITELLM_LOCAL_MODEL_COST_MAP=True python /code/tests/test_native_terminal.py",
+            "env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/work "
+            "PYTHONPATH=/code/src:/deps "
+            "LITELLM_LOCAL_MODEL_COST_MAP=True python "
+            "/code/tests/test_native_terminal.py",
         ],
         capture_output=True,
         text=True,

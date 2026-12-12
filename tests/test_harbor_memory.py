@@ -28,6 +28,7 @@ from pyforger.harbor import HarborResult, _redact, _scrub, collect_trial_files
 
 @pytest.mark.parametrize("offset", [-20, -1, 0, 1, 20])
 def test_secret_chunk_boundaries(tmp_path, offset, monkeypatch):
+    """Verify secret chunk boundaries."""
     path = tmp_path / "binary"
     secret = b'private-key-with-quote"and-newline\n'
     body = b"x" * (1024 * 1024 + offset) + secret + b"\x00\xffsuffix"
@@ -53,6 +54,7 @@ def test_secret_chunk_boundaries(tmp_path, offset, monkeypatch):
     ],
 )
 def test_incremental_json_matches_native_redaction(value):
+    """Verify incremental json matches native redaction."""
     text = json.dumps(value, ensure_ascii=True, indent=2)
 
     class SmallReads(io.StringIO):
@@ -69,6 +71,7 @@ def test_incremental_json_matches_native_redaction(value):
 
 
 def test_scrub_escaped_secrets_and_unchanged_identity(tmp_path):
+    """Verify scrub escaped secrets and unchanged identity."""
     secret = 'private-"\n😀credential'
     path = tmp_path / "trajectory.json"
     value = {
@@ -86,6 +89,7 @@ def test_scrub_escaped_secrets_and_unchanged_identity(tmp_path):
 
 
 def test_owned_outputs_survive_native_cleanup_and_are_integrity_checked(tmp_path):
+    """Verify owned outputs survive native cleanup and are integrity checked."""
     path = tmp_path / "native"
     path.write_bytes(b"\x00\xffscientific evidence")
     owned = OwnedFileInput.snapshot(path)
@@ -101,6 +105,7 @@ def test_owned_outputs_survive_native_cleanup_and_are_integrity_checked(tmp_path
 
 
 def test_trajectory_journal_full_portable_snapshot(tmp_path):
+    """Verify trajectory journal full portable snapshot."""
     path = tmp_path / "native.json"
     with path.open("w") as stream:
         stream.write('{"metadata":{"note":"not an event"},"steps":[')
@@ -127,6 +132,7 @@ def test_trajectory_journal_full_portable_snapshot(tmp_path):
 
 
 def test_binary_collect_preserves_all_bytes(tmp_path):
+    """Verify binary collect preserves all bytes."""
     native = tmp_path / "native"
     trial = native / "trial"
     artifacts = trial / "artifacts"
@@ -159,7 +165,9 @@ from pathlib import Path
 from pyforger.harbor import _scrub
 from pyforger.artifacts import OwnedFileInput, FileInput
 from pyforger._streaming_json import trajectory_events
-from pyforger.evidence_journal import journal_events, iter_trajectory_events, evidence_file_chunks
+from pyforger.evidence_journal import (
+    journal_events, iter_trajectory_events, evidence_file_chunks
+)
 from pyforger.agent_backend import AgentSpec
 from pyforger.agent_diagnostics import validate_artifact_bytes
 count = int(sys.argv[1])
@@ -177,7 +185,9 @@ with tempfile.TemporaryDirectory() as directory:
     baseline = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     tracemalloc.start()
     _scrub(root, {'concrete-credential-not-in-evidence'})
-    retained = journal_events(trajectory_events(root / 'trajectory.json'), [AgentSpec(kind='nop')])
+    retained = journal_events(
+        trajectory_events(root / 'trajectory.json'), [AgentSpec(kind='nop')]
+    )
     assert retained['journal']['count'] == count
     assert sum(1 for _ in iter_trajectory_events(retained)) == count
     native_log, _ = evidence_file_chunks(FileInput.capture(root / 'large.bin').chunks())
@@ -193,6 +203,7 @@ with tempfile.TemporaryDirectory() as directory:
 
 @pytest.mark.skipif(sys.platform != "linux", reason="ru_maxrss is KiB on Linux")
 def test_large_retained_evidence_memory_is_not_proportional_to_total_size():
+    """Verify large retained evidence memory is not proportional to total size."""
     measurements = []
     for count in (128, 1536):
         completed = subprocess.run(
@@ -211,6 +222,7 @@ def test_large_retained_evidence_memory_is_not_proportional_to_total_size():
 
 
 def test_native_context_usage_matches_upstream_without_retaining_steps(tmp_path):
+    """Verify native context usage matches upstream without retaining steps."""
     pytest.importorskip("harbor")
     from harbor.agents.factory import AgentFactory
     from harbor.models.agent.context import AgentContext
@@ -264,6 +276,7 @@ def test_native_context_usage_matches_upstream_without_retaining_steps(tmp_path)
 
 
 def test_recorded_task_streams_owned_outputs_and_portable_journal(tmp_path):
+    """Verify recorded task streams owned outputs and portable journal."""
     from pyforger.agent_backend import AgentRunResult
     from pyforger.agent_tasks import TaskSpec
     from pyforger.task_runs import run_recorded_task
@@ -307,6 +320,7 @@ def test_recorded_task_streams_owned_outputs_and_portable_journal(tmp_path):
     ['{"steps":null}', '{"steps":[1,]}', "[1] trailing", '{"steps":[],"events":[]}'],
 )
 def test_malformed_native_trajectory_rejected(tmp_path, content):
+    """Verify malformed native trajectory rejected."""
     path = tmp_path / "trajectory.json"
     path.write_text(content)
     with pytest.raises(ValueError):
@@ -314,6 +328,7 @@ def test_malformed_native_trajectory_rejected(tmp_path, content):
 
 
 def test_scrub_long_whitespace_preserves_exact_bytes(tmp_path):
+    """Verify scrub long whitespace preserves exact bytes."""
     path = tmp_path / "spaced.json"
     content = b" " * (2 * 1024 * 1024) + b'{ "steps" : [] }\n'
     path.write_bytes(content)
@@ -322,6 +337,7 @@ def test_scrub_long_whitespace_preserves_exact_bytes(tmp_path):
 
 
 def test_diagnostics_standalone_worker_import_has_no_package_dependency(tmp_path):
+    """Verify diagnostics standalone worker import has no package dependency."""
     import shutil
 
     import pyforger.agent_diagnostics as diagnostics
@@ -330,8 +346,10 @@ def test_diagnostics_standalone_worker_import_has_no_package_dependency(tmp_path
     code = (
         "import importlib.util,sys; "
         "spec=importlib.util.spec_from_file_location('agent_diagnostics',sys.argv[1]); "
-        "module=importlib.util.module_from_spec(spec); spec.loader.exec_module(module); "
-        "assert module.sanitizer([])({'api_key':'hidden'}) == {'api_key':'[REDACTED]'}; "
+        "module=importlib.util.module_from_spec(spec); "
+        "spec.loader.exec_module(module); "
+        "assert module.sanitizer([])({'api_key':'hidden'}) == "
+        "{'api_key':'[REDACTED]'}; "
         "assert 'pyforger' not in sys.modules"
     )
     subprocess.run(

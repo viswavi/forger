@@ -50,7 +50,9 @@ def runner_source() -> str:
     condenser_anchor = "    agent = Agent(**agent_kwargs)"
     condenser = """    limit = os.environ.get("FORGER_CONDENSER_MAX_TOKENS")
     if limit:
-        agent_kwargs["condenser"] = TaskPreservingCondenser(llm=llm, max_tokens=int(limit), max_size=sys.maxsize, keep_first=2)
+        agent_kwargs["condenser"] = TaskPreservingCondenser(
+            llm=llm, max_tokens=int(limit), max_size=sys.maxsize, keep_first=2
+        )
     agent = Agent(**agent_kwargs)"""
     if source.count(condenser_anchor) != 1:
         raise RuntimeError("Unsupported Harbor SDK runner: agent construction changed")
@@ -77,13 +79,13 @@ class ForgerOpenHandsSDK(OpenHandsSDK):  # type: ignore[misc]
             return
         try:
             agent = {}
-            metrics = {}
+            metrics: dict[str, Any] = {}
             for key, value in object_items(path):
                 if key == "agent":
                     agent = value
                 elif key == "final_metrics":
                     metrics = value or {}
-            usage = {}
+            usage: dict[str, ModelUsage] = {}
             unpriced = set()
             for key, value in object_items(path, ("steps", "subagent_trajectories")):
                 if key == "steps":

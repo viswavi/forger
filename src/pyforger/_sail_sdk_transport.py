@@ -29,6 +29,7 @@ PROCESS_LOG_PATH = TRANSPORT_LOG_PATH + ".process"
 
 
 def diagnostic_text(text: str, secrets: list[str]) -> str:
+    """Redact sensitive values before taking the diagnostic tail."""
     for secret in sorted(set(secrets), key=len, reverse=True):
         if secret:
             text = text.replace(secret, "[REDACTED]")
@@ -44,7 +45,10 @@ def diagnostic_text(text: str, secrets: list[str]) -> str:
 
 
 class TransportLog:
+    """Keep a bounded, payload-free record of transport events."""
+
     def __init__(self, *, process: bool = False) -> None:
+        """Set up the bounded event log and its private sink."""
         self.lock = threading.Lock()
         self.records: collections.deque[dict[str, Any]] = collections.deque(maxlen=128)
         try:
@@ -63,6 +67,7 @@ class TransportLog:
     def record(
         self, event: str, error: BaseException | None = None, **fields: Any
     ) -> None:
+        """Record one transport event and any safe exception metadata."""
         record: dict[str, Any] = {
             "event": event,
             "at": time.monotonic(),
@@ -92,7 +97,10 @@ class TransportLog:
 
 
 class Mailbox:
+    """Queue requests and retain replies until the controller acknowledges them."""
+
     def __init__(self) -> None:
+        """Set up request and response queues for one worker."""
         self.condition = threading.Condition()
         self.inputs: queue.Queue[dict[str, Any]] = queue.Queue(maxsize=64)
         self.accepted = 0
@@ -104,9 +112,11 @@ class Mailbox:
         self.secrets: list[str] = []
 
     def receive(self) -> dict[str, Any]:
+        """Wait for the next accepted request."""
         return self.inputs.get()
 
     def send(self, value: dict[str, Any]) -> None:
+        """Enqueue a bounded reply for the controller."""
         encoded = json.dumps(value) + "\n"
         size = len(encoded.encode())
         if size > BATCH_BYTES:
@@ -120,6 +130,7 @@ class Mailbox:
             self.condition.notify_all()
 
     def exchange(self, request: dict[str, Any]) -> dict[str, Any]:
+        """Acknowledge replies and accept the next sequenced request."""
         with self.condition:
             ack = request["ack"]
             if type(ack) is not int or not self.acked <= ack <= self.sequence:
@@ -163,6 +174,7 @@ class Mailbox:
 
 
 def daemon(path: str, lifetime: float) -> None:
+    """Serve a detached worker mailbox on a Unix socket."""
     os.umask(0o077)
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     log = TransportLog()
@@ -237,7 +249,7 @@ def daemon(path: str, lifetime: float) -> None:
                         queue.Full,
                     ) as exc:
                         log.record("request_failed", exc)
-                        # A lost connection must not end the conversation or replay work.
+                        # A disconnect must not end the session or replay work.
                         continue
     except BaseException as exc:
         log.record("daemon_failed", exc)
@@ -283,6 +295,7 @@ def process_resources(pid: int) -> dict[str, Any]:
 
 def supervise(path: str, lifetime: float) -> None:
     # Separate process: Python handlers cannot observe SIGKILL or a fatal daemon crash.
+    """Track the worker daemon in a separate process."""
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     os.umask(0o077)
     log = TransportLog(process=True)
@@ -314,6 +327,7 @@ def supervise(path: str, lifetime: float) -> None:
 
 
 def start(path: str, lifetime: float) -> None:
+    """Start the supervisor and wait for its socket to become ready."""
     os.mkdir(os.path.dirname(path), mode=0o700)
     child = subprocess.Popen(
         [sys.executable, "-u", __file__, "supervise", path, str(lifetime)],
@@ -336,6 +350,7 @@ def start(path: str, lifetime: float) -> None:
 
 
 def client(path: str) -> None:
+    """Relay one framed request over the daemon socket."""
     line = sys.stdin.buffer.readline(MAX_REQUEST_BYTES + 1)
     if len(line) > MAX_REQUEST_BYTES or not line.endswith(b"\n"):
         raise ValueError("Oversize or truncated request")

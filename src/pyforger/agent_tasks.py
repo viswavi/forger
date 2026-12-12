@@ -187,7 +187,7 @@ def run_task(
                 failure = ArtifactSafetyError(
                     "Artifact safety repair exhausted after bounded validation"
                 )
-                failure.diagnostics = getattr(error, "diagnostics", {})
+                setattr(failure, "diagnostics", getattr(error, "diagnostics", {}))
                 raise failure from None
             raise
     else:

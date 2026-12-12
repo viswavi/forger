@@ -46,6 +46,8 @@ from pyforger.structured import GenerationInconclusive, ValidationExhausted
 )
 def test_concurrent_native_sessions(tmp_path, caplog, capsys, monkeypatch, mode):
     """Keep concurrent native sessions, repair and failure budgets isolated."""
+    import pyforger.sail_sdk as remote
+
     barrier = threading.Barrier(4)
     http_counts = {}
     count_lock = threading.Lock()
@@ -56,30 +58,74 @@ def test_concurrent_native_sessions(tmp_path, caplog, capsys, monkeypatch, mode)
             super().__init__(root)
             self.sailbox_id = root.name
 
+        def write(self, path, source, **kwargs):
+            if path in {"/tmp/_sail_sdk_transport.py", "/tmp/_sail_terminal.py"}:
+                path = self.root / Path(path).name
+            return super().write(path, source, **kwargs)
+
         def run(self, argv, **kwargs):
-            if argv[0] != "/usr/bin/env":
-                return super().run(argv, **kwargs)
-            assert "offline-test" not in str(argv) + str(kwargs)
-            barrier.wait(timeout=30)
-            result = subprocess.run(
-                ["bash", "-c", argv[-1].removeprefix("cd /work && ")],
-                cwd=self.root,
-                env={"PATH": "/usr/bin:/bin"},
-                capture_output=True,
-                check=False,
-                text=True,
-                timeout=10,
-            )
-            return SimpleNamespace(
-                exit_code=result.returncode,
-                stdout=(
-                    ("data line\n" * 43932)[:395385]
-                    if mode == "stdin_ack_after_output"
-                    else result.stdout
-                ),
-                stderr=result.stderr,
-                timed_out=False,
-            )
+            if argv[0] == "setpriv":
+                assert kwargs["user"] == "root"
+                assert "--no-new-privs" in argv
+                assert "--reuid=65534" in argv
+                return SimpleNamespace(exit_code=0)
+            return super().run(argv, **kwargs)
+
+    class TerminalConnection:
+        # The local fake supplies only the task-VM boundary. SDK conversations,
+        # detached worker transport, and provider HTTP remain real.
+        argv = staticmethod(remote._TerminalConnection.argv)
+
+        def __init__(self, box, budget):
+            self.box = box
+            self.pending = []
+            self.stdin = self
+            self.stdout = (json.dumps(reply) for reply in self.replies())
+
+        def write(self, text):
+            self.pending.append(json.loads(text))
+
+        def replies(self):
+            from openhands.tools.terminal.definition import TerminalObservation
+
+            while self.pending:
+                frame = self.pending.pop(0)
+                if frame["kind"] == "initialize":
+                    yield {"kind": "ready"}
+                elif frame["kind"] == "close":
+                    yield {"kind": "closed"}
+                    return
+                else:
+                    assert frame["kind"] == "terminal"
+                    command = frame["action"]["command"]
+                    assert "offline-test" not in command
+                    barrier.wait(timeout=30)
+                    result = subprocess.run(
+                        ["bash", "-c", command],
+                        cwd=self.box.root,
+                        env={"PATH": "/usr/bin:/bin"},
+                        capture_output=True,
+                        check=False,
+                        text=True,
+                        timeout=10,
+                    )
+                    output = (
+                        ("data line\n" * 43932)[:395385]
+                        if mode == "stdin_ack_after_output"
+                        else result.stdout
+                    )
+                    observation = TerminalObservation.from_text(
+                        output + result.stderr,
+                        exit_code=result.returncode,
+                        command=command,
+                    )
+                    yield {
+                        "kind": "terminal_observation",
+                        "observation": observation.model_dump(mode="json"),
+                    }
+
+        def close(self):
+            pass
 
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
@@ -225,12 +271,22 @@ def test_concurrent_native_sessions(tmp_path, caplog, capsys, monkeypatch, mode)
                 timeout=15,
             )
             assert result.returncode == 0, result.stderr
-            with socket.socket(socket.AF_UNIX) as connection:
-                connection.connect(self.directory.name + "/private/socket")
-                self.daemon_pid = struct.unpack(
-                    "3i",
-                    connection.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12),
-                )[0]
+            deadline = time.monotonic() + 5
+            while True:
+                try:
+                    with socket.socket(socket.AF_UNIX) as connection:
+                        connection.connect(self.directory.name + "/private/socket")
+                        self.daemon_pid = struct.unpack(
+                            "3i",
+                            connection.getsockopt(
+                                socket.SOL_SOCKET, socket.SO_PEERCRED, 12
+                            ),
+                        )[0]
+                    break
+                except (FileNotFoundError, ConnectionRefusedError):
+                    if time.monotonic() >= deadline:
+                        raise
+                    time.sleep(0.02)
             return SimpleNamespace(exit_code=0)
 
         def exec(self, argv, **kwargs):
@@ -295,7 +351,15 @@ def test_concurrent_native_sessions(tmp_path, caplog, capsys, monkeypatch, mode)
         return worker
 
     class Image:
+        def apt_install(self, *packages):
+            assert packages == ("git",)
+            return self
+
         def pip_install(self, *args):
+            return self
+
+        def run_commands(self, *commands):
+            assert commands
             return self
 
     fake_sail = SimpleNamespace(
@@ -304,8 +368,8 @@ def test_concurrent_native_sessions(tmp_path, caplog, capsys, monkeypatch, mode)
         Sailbox=SimpleNamespace(create=make_worker),
     )
     monkeypatch.setitem(sys.modules, "sail", fake_sail)
-    # Only the provider boundary is local; production requires HTTPS.
-    import pyforger.sail_sdk as remote
+    # Point the provider client at the local HTTP fixture.
+    monkeypatch.setattr(remote, "_TerminalConnection", TerminalConnection)
 
     original_split = remote.urlsplit
     monkeypatch.setattr(

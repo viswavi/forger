@@ -8,6 +8,7 @@ from pyforger.usage import combine_usage, sdk_snapshot, sdk_usage, usage_record
 
 
 def test_sdk_missing_and_complementary_metadata():
+    """Verify sdk missing and complementary metadata."""
     metrics = Metrics(model_name="unknown")
     session = SimpleNamespace(state=SimpleNamespace(stats=ConversationStats()))
     session.state.stats.usage_to_metrics["agent"] = metrics
@@ -23,6 +24,7 @@ def test_sdk_missing_and_complementary_metadata():
 
 
 def test_sdk_deltas_include_condenser_and_preserve_failed_subtotal():
+    """Verify sdk deltas include condenser and preserve failed subtotal."""
     stats = ConversationStats()
     session = SimpleNamespace(state=SimpleNamespace(stats=stats))
     stats.usage_to_metrics["agent"] = Metrics(model_name="a")
@@ -52,6 +54,7 @@ def test_sdk_deltas_include_condenser_and_preserve_failed_subtotal():
 
 
 def test_combine_usage_tolerates_non_numeric_provider_usage():
+    """Verify combine usage tolerates non numeric provider usage."""
     combined = combine_usage(
         [
             {"prompt_tokens": "123", "known_cost_usd": "0.01"},
@@ -67,6 +70,7 @@ def test_combine_usage_tolerates_non_numeric_provider_usage():
 
 
 def test_usage_record_normalizes_malformed_values():
+    """Verify usage record normalizes malformed values."""
     record = usage_record(
         {"prompt_tokens": "10", "cost_usd": "0.5", "cost_complete": True}
     )
@@ -76,6 +80,7 @@ def test_usage_record_normalizes_malformed_values():
 
 
 def test_unknown_attempt_never_becomes_free():
+    """Verify unknown attempt never becomes free."""
     priced = usage_record({"cost_usd": 0.2, "prompt_tokens": 10})
     combined = combine_usage([priced, usage_record()])
     assert combined["cost_usd"] is None
@@ -84,6 +89,7 @@ def test_unknown_attempt_never_becomes_free():
 
 
 def test_native_harbor_mixed_model_cost():
+    """Verify native harbor mixed model cost."""
     from harbor.models.agent.context import AgentContext, ModelUsage
     from harbor.models.trial.result import TrialResult
 

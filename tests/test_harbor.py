@@ -586,6 +586,7 @@ def test_real_native_missing_reward_retains_trace_and_verifier_logs(task, tmp_pa
     "kind", ["file", "directory", "empty", "missing", "missing-ok"]
 )
 def test_declared_artifact_collection_preserves_nested_files(tmp_path, kind):
+    """Verify declared artifact collection preserves nested files."""
     from pyforger.harbor import HarborResult, collect_trial_files
 
     native = tmp_path / "native"
@@ -656,6 +657,7 @@ def test_declared_artifact_collection_preserves_nested_files(tmp_path, kind):
     ],
 )
 def test_collection_rejects_manifest_destination_escape(tmp_path, destination):
+    """Verify collection rejects manifest destination escape."""
     from pyforger.harbor import HarborResult, collect_trial_files
 
     trial = tmp_path / "native/trial"
@@ -687,6 +689,7 @@ def test_collection_rejects_manifest_destination_escape(tmp_path, destination):
 
 @pytest.mark.parametrize("symlink", ["source", "target", "tampered"])
 def test_directory_collection_rejects_symlinks_and_tampering(tmp_path, symlink):
+    """Verify directory collection rejects symlinks and tampering."""
     from pyforger.harbor import HarborResult, collect_trial_files
 
     trial = tmp_path / "native/trial"
@@ -730,6 +733,7 @@ def test_directory_collection_rejects_symlinks_and_tampering(tmp_path, symlink):
 
 @pytest.mark.parametrize("kind", ["directory", "empty", "missing"])
 def test_directory_outputs_survive_cleanup_and_recording(tmp_path, kind):
+    """Verify directory outputs survive cleanup and recording."""
     import shutil
 
     from pyforger.agent_backend import AgentRunResult, AgentSpec
@@ -813,6 +817,7 @@ def test_directory_outputs_survive_cleanup_and_recording(tmp_path, kind):
     ],
 )
 def test_recorded_directory_rejects_noncanonical_descendants(tmp_path, name):
+    """Verify recorded directory rejects noncanonical descendants."""
     from pyforger.agent_backend import AgentRunResult, AgentSpec
     from pyforger.agent_tasks import TaskSpec
     from pyforger.task_runs import run_recorded_task
@@ -836,6 +841,7 @@ def test_recorded_directory_rejects_noncanonical_descendants(tmp_path, name):
 def test_recorded_directory_scans_nested_credentials_before_writing(
     tmp_path, monkeypatch
 ):
+    """Verify recorded directory scans nested credentials before writing."""
     from pyforger.agent_backend import AgentRunResult, AgentSpec
     from pyforger.agent_tasks import TaskSpec
     from pyforger.task_runs import run_recorded_task

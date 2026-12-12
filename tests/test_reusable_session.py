@@ -16,6 +16,7 @@ from pyforger.structured import ValidationExhausted
 
 
 def test_reusable_oracle_outer_feedback_and_inputs():
+    """Verify reusable oracle outer feedback and inputs."""
     agent = AgentSpec(
         kind="oracle",
         solution='echo "$FORGER_FEEDBACK" > feedback; cat input >> output',
@@ -39,6 +40,7 @@ def test_reusable_oracle_outer_feedback_and_inputs():
 
 
 def test_reusable_validation_exhaustion_is_repairable():
+    """Verify reusable validation exhaustion is repairable."""
     agent = AgentSpec(kind="oracle", solution="cat input > output")
     with LocalBackend().open_session() as session:
         with pytest.raises(ValidationExhausted):
@@ -57,6 +59,7 @@ def test_reusable_validation_exhaustion_is_repairable():
 
 
 def test_reusable_iteration_cap_cannot_be_reset():
+    """Verify reusable iteration cap cannot be reset."""
     agent = AgentSpec(kind="nop", max_iterations=1)
     with LocalBackend().open_session() as session:
         session.run_agent(WorkspaceTask("one"), agent)
@@ -66,6 +69,7 @@ def test_reusable_iteration_cap_cannot_be_reset():
 
 
 def test_absolute_deadline_allows_idle_beyond_first_task_timeout():
+    """Verify absolute deadline allows idle beyond first task timeout."""
     agent = AgentSpec(kind="nop")
     with LocalBackend().open_session(deadline=time.monotonic() + 5) as session:
         session.run_agent(WorkspaceTask("first", timeout_s=0.05), agent)
@@ -79,6 +83,7 @@ def test_absolute_deadline_allows_idle_beyond_first_task_timeout():
 
 
 def test_reusable_expired_deadline_closes():
+    """Verify reusable expired deadline closes."""
     with LocalBackend().open_session(deadline=time.monotonic() - 1) as session:
         with pytest.raises(TimeoutError) as caught:
             session.run_agent(WorkspaceTask("first"), AgentSpec(kind="nop"))
@@ -99,6 +104,7 @@ def test_reusable_expired_deadline_closes():
     ],
 )
 def test_reusable_sealed_material_rejected(task):
+    """Verify reusable sealed material rejected."""
     with LocalBackend().open_session() as session:
         with pytest.raises(ValueError, match="hidden"):
             session.run_agent(task, AgentSpec(kind="nop"))
@@ -106,6 +112,7 @@ def test_reusable_sealed_material_rejected(task):
 
 
 def tool(name, arguments):
+    """Provide a tool implementation for the compatibility test."""
     return {
         "role": "assistant",
         "content": None,
@@ -120,6 +127,7 @@ def tool(name, arguments):
 
 
 def test_real_sdk_model_switch_keeps_conversation():
+    """Verify real sdk model switch keeps conversation."""
     responses = [
         tool("finish", {"message": "first-done"}),
         tool("finish", {"message": "second-done"}),
@@ -184,7 +192,8 @@ def test_sail_real_worker_persists_and_switches_model(
         ).returncode
     ):
         pytest.skip(
-            "Native isolated terminal integration requires local Docker image python:3.13.17-slim-bookworm"
+            "Native isolated terminal integration requires local Docker image "
+            "python:3.13.17-slim-bookworm"
         )
     boxes = []
     workers = []
@@ -227,7 +236,8 @@ def test_sail_real_worker_persists_and_switches_model(
                         self.container,
                         "python",
                         "-c",
-                        "import sys;open(sys.argv[1],'wb').write(sys.stdin.buffer.read())",
+                        "import "
+                        "sys;open(sys.argv[1],'wb').write(sys.stdin.buffer.read())",
                         path,
                     ],
                     input=source.read(),
@@ -314,12 +324,15 @@ def test_sail_real_worker_persists_and_switches_model(
             if fail_worker is True and path.endswith("_sail_sdk_worker.py"):
                 content = content.replace(
                     b"                session.run()",
-                    b"                print('early-worker-evidence\\n' + 'x' * 20000, flush=True)\n"
+                    b"                print('early-worker-evidence\\n' + 'x' * "
+                    b"20000, flush=True)\n"
                     b"                class ConversationRunError(RuntimeError): pass\n"
                     b"                try:\n"
-                    b"                    raise ValueError('provider causal detail first-key')\n"
+                    b"                    raise ValueError('provider causal detail "
+                    b"first-key')\n"
                     b"                except ValueError as cause:\n"
-                    b"                    raise ConversationRunError('conversation failed with detail') from cause",
+                    b"                    raise ConversationRunError('conversation "
+                    b"failed with detail') from cause",
                 )
             Path(self.directory.name, Path(path).name).write_bytes(content)
 
@@ -594,6 +607,7 @@ def test_sail_real_worker_persists_and_switches_model(
 
 
 def test_policy_change_is_rejected_without_losing_original_session():
+    """Verify policy change is rejected without losing original session."""
     from pyforger.agent_backend import Network
 
     with LocalBackend().open_session() as session:
@@ -608,6 +622,7 @@ def test_policy_change_is_rejected_without_losing_original_session():
 
 
 def test_concurrent_use_and_close_rejected():
+    """Verify concurrent use and close rejected."""
     import threading
 
     entered, release = threading.Event(), threading.Event()
@@ -644,6 +659,7 @@ def test_concurrent_use_and_close_rejected():
 
 
 def test_sail_update_replaces_leaf_without_following_link(tmp_path):
+    """Verify sail update replaces leaf without following link."""
     from test_sail_backend import local_transport
 
     outside = tmp_path.parent / "protected-target"
@@ -662,6 +678,7 @@ def test_sail_update_replaces_leaf_without_following_link(tmp_path):
 
 
 def test_task_timeout_caps_active_call_even_with_long_candidate_deadline():
+    """Verify task timeout caps active call even with long candidate deadline."""
     with LocalBackend().open_session(deadline=time.monotonic() + 30) as session:
         with pytest.raises(TimeoutError):
             session.run_agent(
@@ -672,17 +689,21 @@ def test_task_timeout_caps_active_call_even_with_long_candidate_deadline():
 
 
 def test_default_backend_calls_still_have_fresh_workspaces():
+    """Verify default backend calls still have fresh workspaces."""
     backend = LocalBackend()
     task = WorkspaceTask("counter", outputs=("count",))
     agent = AgentSpec(
         kind="oracle",
-        solution="if test -f count; then echo reused > count; else echo fresh > count; fi",
+        solution=(
+            "if test -f count; then echo reused > count; " "else echo fresh > count; fi"
+        ),
     )
     assert backend.run_agent(task, agent).files == {"count": b"fresh\n"}
     assert backend.run_agent(task, agent).files == {"count": b"fresh\n"}
 
 
 def test_cleanup_error_does_not_replace_original_session_exception():
+    """Verify cleanup error does not replace original session exception."""
     from types import SimpleNamespace
 
     from pyforger.reusable_session import ReusableSession
@@ -713,6 +734,7 @@ def test_cleanup_error_does_not_replace_original_session_exception():
 def test_real_local_journal_snapshots_rotated_credentials_and_lazy_replacements(
     tmp_path, monkeypatch
 ):
+    """Verify real local journal snapshots rotated credentials and lazy replacements."""
     from pyforger.artifacts import FileInput
 
     first_key, second_key = "old-short-key", "new-short-key"

@@ -14,13 +14,14 @@ import traceback
 import uuid
 from contextlib import contextmanager
 from dataclasses import replace
-from types import SimpleNamespace
+from types import FrameType, SimpleNamespace
 from typing import Any, cast
 
 COMMAND_GUIDANCE = (
     "Make sure to run time consuming commands in the background and monitor them "
     "so that you can work efficiently. Redirect output to a log and record the PID, "
-    "for example: nohup bash -c 'your command' >job.log 2>&1 < /dev/null & echo $! >job.pid. "
+    "for example: nohup bash -c 'your command' >job.log 2>&1 "
+    "< /dev/null & echo $! >job.pid. "
     "Monitor the saved PID with ps and bounded tail in separate terminal calls. "
     "A native timeout returns control but does not prove completion or kill the job. "
     "Use is_input to poll or send C-c to interrupt the foreground command. "
@@ -33,7 +34,8 @@ COMMAND_GUIDANCE = (
 def thread_snapshot(sink: Any) -> None:
     """Capture bounded Python frame metadata, without source lines or locals."""
     threads = []
-    for ident, frame in list(sys._current_frames().items())[:32]:
+    for ident, initial in list(sys._current_frames().items())[:32]:
+        frame: FrameType | None = initial
         frames = []
         for _ in range(32):
             if frame is None:
@@ -233,7 +235,9 @@ def main(wire: Any) -> None:
         def _initialize(self, state: Any) -> None:
             if self._initialized:
                 return
-            tools = list(TerminalTool.create(state, executor=TerminalRelay()))
+            tools: list[Any] = list(
+                TerminalTool.create(state, executor=TerminalRelay())
+            )
             tools.extend(FinishTool.create(state))
             self._tools = {tool.name: tool for tool in tools}
             self._initialized = True

@@ -22,6 +22,7 @@ from pyforger.sail_transport import _input_chunks
 
 
 def test_many_events_once_sanitization_order_and_frozen_prefix(monkeypatch, tmp_path):
+    """Verify many events once sanitization order and frozen prefix."""
     monkeypatch.setenv("TEST_SERVICE_TOKEN", "short")
     journal = EvidenceJournal()
     clean = journal.clean
@@ -56,6 +57,7 @@ def test_many_events_once_sanitization_order_and_frozen_prefix(monkeypatch, tmp_
 
 
 def test_provenance_containment_integrity_and_lifetime(tmp_path):
+    """Verify provenance containment integrity and lifetime."""
     journal = EvidenceJournal()
     journal.append({"value": "safe"})
     ref = journal.trajectory()
@@ -80,6 +82,7 @@ def test_provenance_containment_integrity_and_lifetime(tmp_path):
 
 
 def test_recovery_equal_payloads_sequence_and_stale_turn(tmp_path):
+    """Verify recovery equal payloads sequence and stale turn."""
     journal = EvidenceJournal()
     journal.append_sanitized({"text": "same"})
     current = {
@@ -113,6 +116,7 @@ def test_recovery_equal_payloads_sequence_and_stale_turn(tmp_path):
 
 
 def test_file_input_real_local_staging_and_task_roundtrip(tmp_path):
+    """Verify file input real local staging and task roundtrip."""
     source = tmp_path / "source"
     source.mkdir()
     payload = bytes(range(256)) * 10000
@@ -137,6 +141,7 @@ def test_file_input_real_local_staging_and_task_roundtrip(tmp_path):
 
 
 def test_script_streaming_matches_inline_for_every_chunk_boundary(tmp_path):
+    """Verify script streaming matches inline for every chunk boundary."""
     from pyforger.local_backend import _script_chunks, _workspace_text
 
     text = " /work /work/abc x/work /workx '/work' /work\nhttps://host/work "
@@ -166,6 +171,7 @@ def test_script_streaming_matches_inline_for_every_chunk_boundary(tmp_path):
 
 
 def test_snapshot_capability_cannot_be_modified(tmp_path):
+    """Verify snapshot capability cannot be modified."""
     journal = EvidenceJournal()
     journal.append({"text": "safe"})
     reference = journal.trajectory()
@@ -175,6 +181,7 @@ def test_snapshot_capability_cannot_be_modified(tmp_path):
 
 
 def test_recovery_missing_first_or_middle_sequence_is_explicit(tmp_path):
+    """Verify recovery missing first or middle sequence is explicit."""
     journal = EvidenceJournal()
     current = {
         "turn_id": "turn",
@@ -202,6 +209,7 @@ def test_recovery_missing_first_or_middle_sequence_is_explicit(tmp_path):
 
 
 def test_file_log_portability(tmp_path):
+    """Verify file log portability."""
     from pyforger.evidence_journal import evidence_file_chunks
 
     ref, tail = evidence_file_chunks(b"abcd" * 5000 for _ in range(20))
@@ -216,6 +224,7 @@ def test_file_log_portability(tmp_path):
 
 
 def test_published_evidence_survives_owner_cleanup_and_portable_move(tmp_path):
+    """Verify published evidence survives owner cleanup and portable move."""
     import shutil
 
     journal = EvidenceJournal()
@@ -237,6 +246,7 @@ def test_published_evidence_survives_owner_cleanup_and_portable_move(tmp_path):
 
 
 def test_metadata_redaction_preserves_private_identity(monkeypatch, tmp_path):
+    """Verify metadata redaction preserves private identity."""
     from pyforger.agent_diagnostics import sanitizer
 
     journal = EvidenceJournal()
@@ -249,6 +259,7 @@ def test_metadata_redaction_preserves_private_identity(monkeypatch, tmp_path):
 
 
 def test_publish_private_only_leaves_unrelated_and_portable_refs(tmp_path):
+    """Verify publish private only leaves unrelated and portable refs."""
     from pyforger.evidence_journal import publish_private_evidence
 
     journal = EvidenceJournal()
@@ -275,6 +286,7 @@ def test_publish_private_only_leaves_unrelated_and_portable_refs(tmp_path):
 
 
 def test_model_service_and_prior_snapshot_credential_redaction(monkeypatch):
+    """Verify model service and prior snapshot credential redaction."""
     from pyforger.acquire.model import Model
     from pyforger.agent_diagnostics import credential_values, sanitizer
 
@@ -301,6 +313,7 @@ def test_model_service_and_prior_snapshot_credential_redaction(monkeypatch):
 
 
 def test_recovery_conflicting_sequence_fails_explicitly():
+    """Verify recovery conflicting sequence fails explicitly."""
     journal = EvidenceJournal()
     journal.append_sanitized({"text": "original"})
     current = {
@@ -328,6 +341,7 @@ def test_recovery_conflicting_sequence_fails_explicitly():
 
 
 def test_portable_journal_rejects_symlink_ancestor_before_normalization(tmp_path):
+    """Verify portable journal rejects symlink ancestor before normalization."""
     journal = EvidenceJournal()
     journal.append({"text": "safe"})
     source = tmp_path / "source"

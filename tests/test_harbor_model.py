@@ -6,6 +6,7 @@ import json
 import os
 
 import pytest
+
 from pyforger.acquire.model import Model
 from pyforger.harbor import harbor_agent_config
 
@@ -64,6 +65,7 @@ def test_native_factory_and_generated_runtime(tmp_path, monkeypatch):
     import ast
 
     from harbor.agents.factory import AgentFactory
+
     from pyforger._harbor_model import ForgerOpenHandsSDK, runner_source
     from pyforger._sdk_llm import ConfiguredLLM
 
@@ -188,6 +190,7 @@ def test_endpoint_and_network_policy(monkeypatch):
 def test_bridge_control_environment_does_not_match_native_credentials(monkeypatch):
     """Native scrubbing must not treat a numeric configuration flag as a secret."""
     from harbor.utils.env import is_sensitive_env_key
+
     from pyforger.harbor import harbor_agent_config
 
     monkeypatch.setenv("LLM_API_KEY", "fixture-model-credential")
@@ -204,15 +207,18 @@ def test_bridge_control_environment_does_not_match_native_credentials(monkeypatc
 
 
 def test_runtime_uses_shared_token_condenser_and_unlimited_iteration_adapter():
+    """Verify runtime uses shared token condenser and unlimited iteration adapter."""
     from pyforger._harbor_model import runner_source
 
     source = runner_source()
-    assert "TaskPreservingCondenser(llm=llm, max_tokens=int(limit)" in source
+    assert "TaskPreservingCondenser(" in source
+    assert "llm=llm, max_tokens=int(limit)" in source
     assert "keep_first=2" in source
     assert 'os.environ.get("MAX_ITERATIONS") or str(sys.maxsize)' in source
 
 
 def test_custom_tokenizer_is_preserved_in_harbor_request(monkeypatch):
+    """Verify custom tokenizer is preserved in harbor request."""
     import inspect
 
     from pyforger import harbor
@@ -225,6 +231,7 @@ def test_custom_tokenizer_is_preserved_in_harbor_request(monkeypatch):
 
 
 def test_complete_generated_module_executes_without_model_transport():
+    """Verify complete generated module executes without model transport."""
     from pyforger._harbor_model import runner_source
 
     namespace = {"__name__": "forger_generated_runner_test"}
@@ -234,6 +241,7 @@ def test_complete_generated_module_executes_without_model_transport():
 
 
 def test_harbor_config_does_not_initialize_host_sdk_or_tokenizer(tmp_path):
+    """Verify harbor config does not initialize host sdk or tokenizer."""
     import subprocess
     import sys
 
@@ -243,7 +251,8 @@ from pyforger.acquire.model import Model
 from pyforger.harbor import harbor_agent_config
 os.environ['DIAGNOSTIC_API_KEY'] = 'diagnostic-placeholder'
 model = Model('openai/diagnostic-no-network', api_key='diagnostic-placeholder',
-              api_base='http://127.0.0.1:9/v1', custom_tokenizer='/nonexistent/guest-tokenizer',
+              api_base='http://127.0.0.1:9/v1',
+              custom_tokenizer='/nonexistent/guest-tokenizer',
               temperature=None, max_tokens=1234, num_retries=4, timeout=42,
               reasoning_effort='low', extra_body={'seed': 3}, api_mode='responses',
               capability_overrides={'vision': False}, disable_prompt_cache_key=True)
@@ -273,6 +282,7 @@ assert 'pyforger._sdk_llm' not in sys.modules
     "base_url", ["https://api.openai.com", "https://api.openai.com/"]
 )
 def test_direct_openai_endpoint_normalization_preserved(base_url, monkeypatch):
+    """Verify direct openai endpoint normalization preserved."""
     monkeypatch.setenv("LITELLM_API_KEY", "fixture")
     config = harbor_agent_config(Model("openai/gpt-4o", api_base=base_url))
     assert json.loads(config.env["FORGER_LLM_CONFIG"])["base_url"] is None
@@ -282,6 +292,7 @@ def test_direct_openai_endpoint_normalization_preserved(base_url, monkeypatch):
 
 @pytest.mark.parametrize("configured", [False, True])
 def test_lightweight_config_matches_real_sdk_public_settings(configured, monkeypatch):
+    """Verify lightweight config matches real sdk public settings."""
     from pyforger.local_agent import agent_llm
 
     monkeypatch.setenv("LITELLM_API_KEY", "fixture-parity")
@@ -306,6 +317,7 @@ def test_lightweight_config_matches_real_sdk_public_settings(configured, monkeyp
 
 
 def test_generated_budget_llm_preserves_cache_compatibility():
+    """Verify generated budget llm preserves cache compatibility."""
     from pyforger._harbor_model import runner_source
 
     source = runner_source()
@@ -329,6 +341,7 @@ def test_generated_budget_llm_preserves_cache_compatibility():
 
 
 def test_native_install_refuses_wrong_sdk_sources_without_pip(tmp_path, monkeypatch):
+    """Verify native install refuses wrong sdk sources without pip."""
     import asyncio
     import subprocess
     import sys
@@ -347,7 +360,9 @@ def test_native_install_refuses_wrong_sdk_sources_without_pip(tmp_path, monkeypa
             command = command.replace(
                 "/opt/openhands-sdk-venv/bin/python", sys.executable
             )
-            command = command.replace("/installed-agent", str(tmp_path / "installed-agent"))
+            command = command.replace(
+                "/installed-agent", str(tmp_path / "installed-agent")
+            )
             result = subprocess.run(command, shell=True, capture_output=True, text=True)
             return SimpleNamespace(return_code=result.returncode)
 
@@ -366,6 +381,7 @@ def test_native_install_refuses_wrong_sdk_sources_without_pip(tmp_path, monkeypa
 def test_native_install_uses_exact_imported_sdk_and_creates_runner_directory(
     tmp_path, monkeypatch
 ):
+    """Verify native install uses exact imported sdk and creates runner directory."""
     import asyncio
     import shutil
     import subprocess
@@ -374,6 +390,7 @@ def test_native_install_uses_exact_imported_sdk_and_creates_runner_directory(
     from types import SimpleNamespace
 
     from harbor.agents.factory import AgentFactory
+
     from pyforger._sdk_install import sdk_provenance_command
 
     subprocess.run(sdk_provenance_command(sys.executable), shell=True, check=True)

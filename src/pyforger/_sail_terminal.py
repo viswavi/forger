@@ -2,9 +2,11 @@
 
 import os
 from types import SimpleNamespace
+from typing import Any, cast
 
 
-def main(mailbox):
+def main(mailbox: Any) -> None:
+    """Serve terminal frames in the isolated task VM."""
     status = {}
     with open("/proc/self/status") as source:
         for line in source:
@@ -47,7 +49,7 @@ def main(mailbox):
             action = TerminalAction.model_validate(frame["action"])
             if action.timeout is None:
                 action = action.model_copy(update={"timeout": 10})
-            observation = executor(action, conversation)
+            observation = executor(action, cast(Any, conversation))
             mailbox.send(
                 {
                     "kind": "terminal_observation",

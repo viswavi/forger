@@ -41,7 +41,8 @@ class PromptBudgetLLM(LLM):
             raise ValueError("Cannot measure serialized prompt token budget")
         if count > self.prompt_token_limit:
             raise LLMContextWindowExceedError(
-                f"Serialized prompt has {count} tokens, exceeding {self.prompt_token_limit}"
+                f"Serialized prompt has {count} tokens, "
+                f"exceeding {self.prompt_token_limit}"
             )
 
     @staticmethod
@@ -57,13 +58,26 @@ class PromptBudgetLLM(LLM):
         self,
         messages: list[Message],
         tools: Sequence[ToolDefinition[Any, Any]] | None = None,
+        include: list[str] | None = None,
+        store: bool | None = None,
+        add_security_risk_prediction: bool = False,
+        on_token: Any = None,
+        call_context: Any = None,
         **kwargs: Any,
     ) -> LLMResponse:
-        self._check_prompt_budget(
-            messages, tools, kwargs.get("add_security_risk_prediction", False)
-        )
+        """Check the prompt budget before invoking the configured model."""
+        self._check_prompt_budget(messages, tools, add_security_risk_prediction)
         try:
-            return super().generate(messages=messages, tools=tools, **kwargs)
+            return super().generate(
+                messages=messages,
+                tools=tools,
+                include=include,
+                store=store,
+                add_security_risk_prediction=add_security_risk_prediction,
+                on_token=on_token,
+                call_context=call_context,
+                **kwargs,
+            )
         except Exception as exc:
             self._raise_context_overflow(exc)
             raise
@@ -72,13 +86,26 @@ class PromptBudgetLLM(LLM):
         self,
         messages: list[Message],
         tools: Sequence[ToolDefinition[Any, Any]] | None = None,
+        include: list[str] | None = None,
+        store: bool | None = None,
+        add_security_risk_prediction: bool = False,
+        on_token: Any = None,
+        call_context: Any = None,
         **kwargs: Any,
     ) -> LLMResponse:
-        self._check_prompt_budget(
-            messages, tools, kwargs.get("add_security_risk_prediction", False)
-        )
+        """Check the prompt budget before invoking the configured model."""
+        self._check_prompt_budget(messages, tools, add_security_risk_prediction)
         try:
-            return await super().agenerate(messages=messages, tools=tools, **kwargs)
+            return await super().agenerate(
+                messages=messages,
+                tools=tools,
+                include=include,
+                store=store,
+                add_security_risk_prediction=add_security_risk_prediction,
+                on_token=on_token,
+                call_context=call_context,
+                **kwargs,
+            )
         except Exception as exc:
             self._raise_context_overflow(exc)
             raise

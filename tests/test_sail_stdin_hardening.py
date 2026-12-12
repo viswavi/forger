@@ -23,6 +23,7 @@ from pyforger.session_budget import SessionBudget
 
 
 def test_writer_sends_complete_frame():
+    """Verify writer sends complete frame."""
     sink = io.StringIO()
     writer = _FrameWriter(sink, timeout_s=0.2)
     try:
@@ -51,6 +52,7 @@ def test_writer_sends_complete_frame():
 
 
 def test_blocked_real_pipe_write_times_out_and_close_does_not_wait():
+    """Verify blocked real pipe write times out and close does not wait."""
     reader, output = os.pipe()
     sink = os.fdopen(output, "w", buffering=1)
     writer = _FrameWriter(sink, timeout_s=0.05)
@@ -89,6 +91,7 @@ def test_blocked_real_pipe_write_times_out_and_close_does_not_wait():
 
 
 def test_writer_propagates_closed_pipe():
+    """Verify writer propagates closed pipe."""
     sink = io.StringIO()
     sink.close()
     writer = _FrameWriter(sink, timeout_s=0.2)
@@ -104,6 +107,7 @@ def test_writer_propagates_closed_pipe():
 
 
 def test_budget_exemption_credits_only_requested_interval():
+    """Verify budget exemption credits only requested interval."""
     budget = SessionBudget(None, 10)
     before = budget.remaining_s()
     credit = budget.exempt_elapsed_s(time.monotonic() - 2)
@@ -112,6 +116,7 @@ def test_budget_exemption_credits_only_requested_interval():
 
 
 def test_failed_write_wakes_silent_stdout_reader():
+    """Verify failed write wakes silent stdout reader."""
     reader, output = os.pipe()
     chunks = os.fdopen(reader)
     sink = io.StringIO()
@@ -130,6 +135,7 @@ def test_failed_write_wakes_silent_stdout_reader():
 
 
 def test_stalled_write_wakes_silent_stdout_reader():
+    """Verify stalled write wakes silent stdout reader."""
     reader, output = os.pipe()
     input_reader, input_output = os.pipe()
     chunks = os.fdopen(reader)
@@ -157,6 +163,7 @@ def test_stalled_write_wakes_silent_stdout_reader():
     reason="explicit FORGER_SAIL_LIVE=1 required",
 )
 def test_live_sail_large_duplex_protocol():
+    """Verify live sail large duplex protocol."""
     import sail
 
     box = sail.Sailbox.create(
@@ -179,8 +186,10 @@ def test_live_sail_large_duplex_protocol():
                     "for line in sys.stdin:\n"
                     " value=json.loads(line)\n"
                     " for i in range(100):\n"
-                    "  print(json.dumps({'kind':'event_chunk','text':'x'*32000}),flush=True)\n"
-                    " print(json.dumps({'kind':'result','size':len(value['text'])}),flush=True)\n"
+                    "  print(json.dumps({'kind':'event_chunk','text':'x'*32000}),"
+                    "flush=True)\n"
+                    " print(json.dumps({'kind':'result','size':len(value['text'])}),"
+                    "flush=True)\n"
                 ),
             ],
             open_stdin=True,
@@ -206,6 +215,7 @@ def test_live_sail_large_duplex_protocol():
 
 
 def test_real_duplex_protocol_retains_bounded_metadata():
+    """Verify real duplex protocol retains bounded metadata."""
     process = subprocess.Popen(
         [
             sys.executable,
@@ -215,7 +225,8 @@ def test_real_duplex_protocol_retains_bounded_metadata():
                 "import sys,json\n"
                 "for line in sys.stdin:\n"
                 " for i in range(140):\n"
-                "  print(json.dumps({'kind':'event_chunk','text':'private'*6000}),flush=True)\n"
+                "  print(json.dumps({'kind':'event_chunk','text':'private'*6000}),"
+                "flush=True)\n"
                 " print(json.dumps({'kind':'result'}),flush=True)\n"
             ),
         ],
@@ -252,6 +263,7 @@ def test_real_duplex_protocol_retains_bounded_metadata():
 
 
 def test_protocol_metadata_is_appended_to_full_worker_log(tmp_path):
+    """Verify protocol metadata is appended to full worker log."""
     log = tmp_path / "worker.log"
     log.write_text("phase log\n")
     worker = SimpleNamespace(fs=SimpleNamespace(read=lambda path: log.read_bytes()))

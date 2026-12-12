@@ -9,8 +9,9 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-import pyforger.sail_transport as sail_transport
 import pytest
+
+import pyforger.sail_transport as sail_transport
 from pyforger.agent_backend import AgentBackend, AgentSpec, Network, WorkspaceTask
 from pyforger.agent_session import SessionBudget
 from pyforger.sail_backend import SailBackend
@@ -743,7 +744,7 @@ def test_oracle_nonzero_is_execution_failure(
 def test_recorded_remote_artifact_safety_repair(
     tmp_path, monkeypatch, repair, verifier
 ):
-    """Real Sail orchestration/transport/host loop; only service and SDK boundary replaced."""
+    """Exercise Sail orchestration with fake service and SDK boundaries."""
     from pyforger.acquire.model import Model
     from pyforger.agent_tasks import TaskSpec
     from pyforger.structured import generate_validated

@@ -14,6 +14,7 @@ from pyforger.harbor import HarborRequest, HarborTaskRunner
 
 @pytest.fixture
 def native_task(tmp_path):
+    """Build the minimal native task used by deadline tests."""
     root = tmp_path / "task"
     (root / "environment").mkdir(parents=True)
     (root / "environment/Dockerfile").write_text("FROM python:3.12-slim\n")
@@ -30,6 +31,7 @@ def native_task(tmp_path):
 def test_absolute_deadline_cancels_real_trial_and_settles_cleanup(
     native_task, tmp_path, monkeypatch, phase
 ):
+    """Verify absolute deadline cancels real trial and settles cleanup."""
     from harbor.trial.single_step import SingleStepTrial
     from harbor.trial.trial import Trial
 
@@ -82,6 +84,7 @@ def test_absolute_deadline_cancels_real_trial_and_settles_cleanup(
 
 
 def test_retry_backoff_spends_same_absolute_budget(native_task, tmp_path, monkeypatch):
+    """Verify retry backoff spends same absolute budget."""
     from harbor.models.trial.result import ExceptionInfo
     from harbor.trial.single_step import SingleStepTrial
 
@@ -119,6 +122,7 @@ def test_retry_backoff_spends_same_absolute_budget(native_task, tmp_path, monkey
 
 
 def test_async_caller_cancellation_waits_for_shielded_cleanup():
+    """Verify async caller cancellation waits for shielded cleanup."""
     from pyforger._harbor_deadline import run_owned
 
     async def scenario():
@@ -150,6 +154,7 @@ def test_async_caller_cancellation_waits_for_shielded_cleanup():
 
 
 def test_concurrent_deadlines_preserve_unrelated_tasks_and_factory():
+    """Verify concurrent deadlines preserve unrelated tasks and factory."""
     from pyforger._harbor_deadline import run_owned
 
     async def scenario():
@@ -185,6 +190,7 @@ def test_concurrent_deadlines_preserve_unrelated_tasks_and_factory():
 
 
 def test_cleanup_grace_is_bounded_and_not_scientific_time(monkeypatch):
+    """Verify cleanup grace is bounded and not scientific time."""
     import pyforger._harbor_deadline as module
 
     monkeypatch.setattr(module, "CLEANUP_GRACE_S", 0.03)
@@ -214,6 +220,7 @@ def test_cleanup_grace_is_bounded_and_not_scientific_time(monkeypatch):
 def test_blocked_native_create_is_owned_and_canceled(
     native_task, tmp_path, monkeypatch
 ):
+    """Verify blocked native create is owned and canceled."""
     from harbor.trial.trial import Trial
 
     canceled = []
@@ -241,8 +248,9 @@ def test_blocked_native_create_is_owned_and_canceled(
 
 
 def test_phase_caps_decrease_after_setup(native_task, tmp_path, monkeypatch):
-    from harbor.trial.single_step import SingleStepTrial
+    """Verify phase caps decrease after setup."""
     from harbor.trial.hooks import TrialEvent
+    from harbor.trial.single_step import SingleStepTrial
 
     caps = []
 
@@ -271,8 +279,9 @@ def test_phase_caps_decrease_after_setup(native_task, tmp_path, monkeypatch):
 
 
 def test_expired_backend_budget_never_provisions(native_task, tmp_path):
-    from pyforger.harbor_backend import HarborBackend
+    """Verify expired backend budget never provisions."""
     from pyforger.agent_backend import AgentSpec, WorkspaceTask
+    from pyforger.harbor_backend import HarborBackend
 
     backend = HarborBackend()
     with pytest.raises(TimeoutError):
@@ -284,8 +293,9 @@ def test_expired_backend_budget_never_provisions(native_task, tmp_path):
 def test_native_provider_build_timeout_matches_remaining_deadline(
     native_task, tmp_path, monkeypatch
 ):
-    from harbor.trial.single_step import SingleStepTrial
+    """Verify native provider build timeout matches remaining deadline."""
     from harbor.trial.hooks import TrialEvent
+    from harbor.trial.single_step import SingleStepTrial
 
     caps = []
 
@@ -315,8 +325,11 @@ def test_native_provider_build_timeout_matches_remaining_deadline(
 
 
 def test_native_stop_failure_is_not_successful_cleanup():
+    """Verify native stop failure is not successful cleanup."""
     from types import SimpleNamespace
+
     from harbor.trial.trial import Trial
+
     from pyforger._harbor_deadline import run_owned
 
     async def scenario():
@@ -356,8 +369,11 @@ def test_native_stop_failure_is_not_successful_cleanup():
 
 
 def test_normal_native_stop_settlement_survives_repeated_caller_cancel():
+    """Verify normal native stop settlement survives repeated caller cancel."""
     from types import SimpleNamespace
+
     from harbor.trial.trial import Trial
+
     from pyforger._harbor_deadline import run_owned
 
     async def scenario():
@@ -403,6 +419,7 @@ def test_normal_native_stop_settlement_survives_repeated_caller_cancel():
 
 
 def test_grace_failure_retains_pending_source_stack_before_cancel(monkeypatch):
+    """Verify grace failure retains pending source stack before cancel."""
     import pyforger._harbor_deadline as module
 
     monkeypatch.setattr(module, "CLEANUP_GRACE_S", 0.02)
@@ -424,7 +441,9 @@ def test_grace_failure_retains_pending_source_stack_before_cancel(monkeypatch):
 
 
 def test_real_sail_reclaimer_settles_inside_owned_grace():
+    """Verify real sail reclaimer settles inside owned grace."""
     from sail.sailbox import _reclaimed_op
+
     from pyforger._harbor_deadline import run_owned
 
     async def scenario():
@@ -452,6 +471,7 @@ def test_real_sail_reclaimer_settles_inside_owned_grace():
 
 
 def test_handled_auxiliary_failure_is_not_mislabeled_cleanup_failure():
+    """Verify handled auxiliary failure is not mislabeled cleanup failure."""
     from pyforger._harbor_deadline import run_owned
 
     async def scenario():

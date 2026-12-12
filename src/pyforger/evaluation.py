@@ -158,7 +158,7 @@ def evaluate_panel(
     ]
     # Deterministic waves allocate each model's budget in canonical slot order.
     used = dict.fromkeys(models, 0)
-    while max_replacements:
+    while max_replacements and replacement_predicate is not None:
         selected = []
         for index, trial in enumerate(trials):
             if used[trial.model] >= max_replacements:
@@ -200,7 +200,7 @@ def evaluate_panel(
                     for index, identity in selected
                     if identity in completed
                 ]
-            exc.diagnostics = diagnostics
+            setattr(exc, "diagnostics", diagnostics)
             raise
         for (index, identity), result in zip(selected, replacements, strict=True):
             previous = trials[index]

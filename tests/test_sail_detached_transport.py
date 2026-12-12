@@ -18,6 +18,7 @@ from pyforger._sail_sdk_transport import MAX_OUTPUT_BYTES, Mailbox
 
 
 def test_mailbox_dedup_replay_ack_and_order():
+    """Verify mailbox dedup replay ack and order."""
     mailbox = Mailbox()
     mailbox.send({"kind": "ready"})
     request = {"ack": 0, "id": 1, "frame": {"kind": "turn"}}
@@ -35,6 +36,7 @@ def test_mailbox_dedup_replay_ack_and_order():
 
 
 def test_mailbox_backpressure_is_bounded():
+    """Verify mailbox backpressure is bounded."""
     mailbox = Mailbox()
     payload = {"kind": "event_chunk", "text": "x" * 32000}
     for _ in range(130):
@@ -55,6 +57,7 @@ def test_mailbox_backpressure_is_bounded():
 
 
 def test_detached_subprocess_disconnect_and_secret_disk(tmp_path):
+    """Verify detached subprocess disconnect and secret disk."""
     source = Path(__file__).parents[1] / "src/pyforger"
     for filename in (
         "_sail_sdk_transport.py",
@@ -131,6 +134,7 @@ def test_detached_subprocess_disconnect_and_secret_disk(tmp_path):
 
 @pytest.mark.parametrize("field", ["id", "ack"])
 def test_mailbox_rejects_boolean_sequence(field):
+    """Verify mailbox rejects boolean sequence."""
     mailbox = Mailbox()
     request = {"ack": 0, "id": 1, "frame": {}}
     request[field] = True
@@ -139,6 +143,7 @@ def test_mailbox_rejects_boolean_sequence(field):
 
 
 def test_client_length_framing_unicode_controls(tmp_path):
+    """Verify client length framing unicode controls."""
     from pyforger._sail_sdk_transport import BATCH_BYTES
 
     mailbox = Mailbox()
@@ -182,6 +187,7 @@ def test_client_length_framing_unicode_controls(tmp_path):
 
 
 def test_detached_daemon_lifetime_cleanup(tmp_path):
+    """Verify detached daemon lifetime cleanup."""
     source = Path(__file__).parents[1] / "src/pyforger/_sail_sdk_transport.py"
     path = str(tmp_path / "private/socket")
     result = subprocess.run(
@@ -203,6 +209,7 @@ def test_detached_daemon_lifetime_cleanup(tmp_path):
 
 @pytest.mark.parametrize("failure", ["socket", "stderr"])
 def test_controller_retains_each_nonzero_client_attempt(tmp_path, failure):
+    """Verify controller retains each nonzero client attempt."""
     from types import SimpleNamespace
 
     from pyforger.sail_sdk import _DetachedConnection
@@ -264,6 +271,7 @@ def test_controller_retains_each_nonzero_client_attempt(tmp_path, failure):
 
 
 def test_daemon_diagnostics(tmp_path):
+    """Verify daemon diagnostics."""
     source = Path(__file__).parents[1] / "src/pyforger/_sail_sdk_transport.py"
     shutil.copyfile(source, tmp_path / source.name)
     # A minimal worker keeps this real daemon/socket test independent of SDK HTTP.
@@ -319,6 +327,7 @@ def test_daemon_diagnostics(tmp_path):
 
 
 def test_diagnostic_redaction_precedes_tail_truncation():
+    """Verify diagnostic redaction precedes tail truncation."""
     from pyforger._sail_sdk_transport import DIAGNOSTIC_CHARS, diagnostic_text
 
     secret = "inline-key-" + os.urandom(16).hex()
@@ -332,6 +341,7 @@ def test_diagnostic_redaction_precedes_tail_truncation():
 
 
 def test_daemon_bind_failure_retains_exception_metadata(tmp_path):
+    """Verify daemon bind failure retains exception metadata."""
     source = Path(__file__).parents[1] / "src/pyforger/_sail_sdk_transport.py"
     log = tmp_path / "transport.log"
     path = str(tmp_path / "socket")
@@ -356,6 +366,7 @@ def test_daemon_bind_failure_retains_exception_metadata(tmp_path):
 
 @pytest.mark.parametrize("termination", ["SIGKILL", "SIGTERM", "SIGSEGV", "lifetime"])
 def test_supervisor_retains_daemon_exit_without_payloads(tmp_path, termination):
+    """Verify supervisor retains daemon exit without payloads."""
     source = Path(__file__).parents[1] / "src/pyforger/_sail_sdk_transport.py"
     shutil.copyfile(source, tmp_path / source.name)
     # Only the SDK/provider boundary is replaced; subprocess supervision and socket
@@ -426,6 +437,7 @@ def test_supervisor_retains_daemon_exit_without_payloads(tmp_path, termination):
 
 
 def test_supervisor_records_uncaught_daemon_failure(tmp_path):
+    """Verify supervisor records uncaught daemon failure."""
     source = Path(__file__).parents[1] / "src/pyforger/_sail_sdk_transport.py"
     log = tmp_path / "transport.log.process"
     path = str(tmp_path / "occupied")
@@ -445,12 +457,14 @@ def test_supervisor_records_uncaught_daemon_failure(tmp_path):
 
 
 def test_resource_probe_tolerates_missing_process():
+    """Verify resource probe tolerates missing process."""
     from pyforger._sail_sdk_transport import process_resources
 
     assert process_resources(2**30) == {}
 
 
 def test_mailbox_registers_forwarded_credentials_before_request_processing():
+    """Verify mailbox registers forwarded credentials before request processing."""
     mailbox = Mailbox()
     mailbox.done = True
     for number, secret in enumerate(("initial-service", "replacement-service"), 1):

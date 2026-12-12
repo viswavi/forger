@@ -23,29 +23,36 @@ REFRESH = "Sailbox concurrency limits are refreshing; retry shortly"
 
 
 def budget_for(clock, seconds):
+    """Build a session budget controlled by the test clock."""
     budget = SessionBudget(3, seconds)
     budget._started = clock.now
     return budget
 
 
 class Clock:
+    """Provide a deterministic monotonic clock for provisioning tests."""
+
     def __init__(self):
+        """Initialize the clock or session state."""
         self.now = 0.0
         self.delays = []
 
     def sleep(self, delay):
+        """Advance the fake clock by the requested delay."""
         self.delays.append(delay)
         self.now += delay
 
 
 @pytest.fixture
 def clock(monkeypatch):
+    """Install the fake clock used by provisioning retries."""
     clock = Clock()
     monkeypatch.setattr("time.monotonic", lambda: clock.now)
     return clock
 
 
 def test_refresh_retries_inside_permit_and_preserves_budget(clock):
+    """Verify refresh retries inside permit and preserves budget."""
     budget = budget_for(clock, 100)
     permit = threading.Semaphore(1)
     calls = []
@@ -101,6 +108,7 @@ def test_refresh_retries_inside_permit_and_preserves_budget(clock):
     ],
 )
 def test_unsafe_errors_are_not_retried(clock, error):
+    """Verify unsafe errors are not retried."""
     calls = []
 
     def create(**kwargs):
@@ -118,6 +126,7 @@ def test_unsafe_errors_are_not_retried(clock, error):
     "body", ["", json.dumps({"message": REFRESH}), json.dumps({"error": REFRESH})]
 )
 def test_exact_legacy_or_structured_rejection_is_bounded(clock, body):
+    """Verify exact legacy or structured rejection is bounded."""
     calls = []
     error = SailboxCreationError(REFRESH, body=body)
 
@@ -138,6 +147,7 @@ def test_exact_legacy_or_structured_rejection_is_bounded(clock, body):
 
 
 def test_no_attempt_after_sleep_exhausts_deadline(clock):
+    """Verify no attempt after sleep exhausts deadline."""
     calls = []
 
     def create(**kwargs):
@@ -156,6 +166,7 @@ def test_no_attempt_after_sleep_exhausts_deadline(clock):
 
 
 def test_expired_budget_never_creates(clock):
+    """Verify expired budget never creates."""
     budget = budget_for(clock, 1)
     clock.now = 2
     with pytest.raises(TimeoutError):
@@ -163,6 +174,7 @@ def test_expired_budget_never_creates(clock):
 
 
 def test_absolute_deadline_is_not_extended_by_setup_exemption(clock):
+    """Verify absolute deadline is not extended by setup exemption."""
     budget = _DeadlineBudget(
         AgentSpec(kind="oracle", solution="true"),
         WorkspaceTask("test", timeout_s=10),

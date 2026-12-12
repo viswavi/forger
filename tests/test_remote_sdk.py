@@ -15,6 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
+
 from pyforger._sdk_install import sdk_provenance_command
 from pyforger.acquire.model import Model
 from pyforger.agent_backend import AgentSpec
@@ -294,6 +295,7 @@ def test_worker_timeout_is_integer_when_episode_limits_provider_timeout():
 
 
 def test_worker_allows_five_total_llm_attempts():
+    """Verify worker allows five total llm attempts."""
     from pyforger.acquire.model import Model
     from pyforger.agent_backend import AgentSpec
 
@@ -302,6 +304,7 @@ def test_worker_allows_five_total_llm_attempts():
 
 
 def test_current_event_recovery_is_bounded_and_rejects_stale_turn(tmp_path):
+    """Verify current event recovery is bounded and rejects stale turn."""
     from types import SimpleNamespace
 
     from pyforger.sail_sdk import _recover_current_events
@@ -337,6 +340,7 @@ def test_current_event_recovery_is_bounded_and_rejects_stale_turn(tmp_path):
 
 
 def test_expired_remote_setup_records_no_current_history():
+    """Verify expired remote setup records no current history."""
     from types import SimpleNamespace
 
     from pyforger.sail_sdk import remote_sdk_session
@@ -367,6 +371,7 @@ def test_expired_remote_setup_records_no_current_history():
 
 
 def test_worker_stack_snapshot_survives_active_python_callbacks(tmp_path):
+    """Verify worker stack snapshot survives active python callbacks."""
     import shutil
 
     interpreter = shutil.which("python3.12") or sys.executable
@@ -418,10 +423,12 @@ finally:
 
 
 def test_sail_sdk_image_installs_git_before_exact_sources():
+    """Verify sail sdk image installs git before exact sources."""
     import ast
 
     import sail
     from google.protobuf.json_format import MessageToDict
+
     from pyforger import sail_sdk
     from pyforger.sail_sdk import SDK_REQUIREMENT, TOOLS_REQUIREMENT
 
@@ -463,6 +470,7 @@ def test_sail_sdk_image_installs_git_before_exact_sources():
 
 
 def test_sdk_provenance_command_preserves_script_and_shell_quoting(tmp_path):
+    """Verify sdk provenance command preserves script and shell quoting."""
     python = str(tmp_path / "python 'quoted' ; executable")
     command = sdk_provenance_command(python)
     argv = shlex.split(command)

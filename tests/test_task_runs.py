@@ -302,6 +302,7 @@ def test_native_sdk_evidence_structure(tmp_path, monkeypatch):
     "content", [b"token_count = 42\nsecret = 'ordinary science'\n", b"\xff\x00binary"]
 )
 def test_benign_artifact_assignments_are_exact(tmp_path, content):
+    """Verify benign artifact assignments are exact."""
     report = run_recorded_task(
         TaskSpec("retain", files={"answer": content}, outputs=("answer",)),
         agent=AgentSpec(kind="nop"),
@@ -314,6 +315,7 @@ def test_benign_artifact_assignments_are_exact(tmp_path, content):
 
 @pytest.mark.parametrize("binary", [False, True])
 def test_all_outputs_checked_before_any_publication(tmp_path, monkeypatch, binary):
+    """Verify all outputs checked before any publication."""
     secret = "synthetic-known-credential-838383"
     monkeypatch.setenv("ARTIFACT_TEST_SECRET", secret)
     content = secret.encode()
@@ -388,6 +390,7 @@ def test_sdk_artifact_repair_in_existing_loop(tmp_path, monkeypatch, repair):
 
 
 def test_configured_non_environment_credential_is_blocked(tmp_path):
+    """Verify configured non environment credential is blocked."""
     secret = "synthetic-configured-credential-737373"
     report = run_recorded_task(
         TaskSpec(
@@ -406,6 +409,7 @@ def test_configured_non_environment_credential_is_blocked(tmp_path):
 def test_recorded_validated_task_collects_post_verifier_bytes(
     tmp_path, monkeypatch, leak
 ):
+    """Verify recorded validated task collects post verifier bytes."""
     secret = "synthetic-verifier-credential-838383"
     monkeypatch.setenv("VERIFIER_TEST_SECRET", secret)
 
@@ -452,6 +456,7 @@ def test_recorded_validated_task_collects_post_verifier_bytes(
 def test_sdk_missing_submission_reaches_verifier_without_repair(
     tmp_path, monkeypatch, created
 ):
+    """Verify sdk missing submission reaches verifier without repair."""
     turns = []
 
     class Session:

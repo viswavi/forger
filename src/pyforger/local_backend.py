@@ -18,7 +18,7 @@ import sys
 import tempfile
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -68,15 +68,15 @@ def _materialize(
         path.write_bytes(data)
 
 
-def _script_chunks(content: FileInput, workspace: Path):
+def _script_chunks(content: FileInput, workspace: Path) -> Iterator[bytes]:
     decoder = codecs.getincrementaldecoder("utf-8")()
     pending = ""
     previous = ""
     pattern = re.compile(r"(?<![\w/.:@-])/work(?=/|$|[\s\"'])")
 
-    def consume(text: str, end: int):
+    def consume(text: str, end: int) -> tuple[bytes, int]:
         start = len(previous)
-        pieces = []
+        pieces: list[str] = []
         for match in pattern.finditer(text):
             if match.start() < start:
                 continue
@@ -268,7 +268,7 @@ class LocalBackend:
                     passed = reward.is_file() and reward_passed(reward.read_bytes())
             return AgentRunResult(
                 status=status,
-                files=_collect(root, task.outputs),
+                files=dict(_collect(root, task.outputs)),
                 passed=passed,
                 diagnostics=diagnostics,
                 failure_kind=failure_kind,
@@ -346,7 +346,7 @@ class LocalBackend:
                     status=status,
                     passed=passed,
                     failure_kind=failure_kind,
-                    files=_collect(root, task.outputs),
+                    files=dict(_collect(root, task.outputs)),
                     validation_attempts=result.attempts,
                     trajectory=retained_trajectory,
                     usage=sdk_usage(session)
@@ -369,11 +369,15 @@ class LocalBackend:
                         retained = self._trajectory(session, agent)
                     except (AttributeError, ValueError, TypeError, OSError):
                         retained = None
-                    exc.diagnostics = {
-                        "trajectory": retained,
-                        "usage": sdk_usage(session, incomplete=True),
-                        "iterations": budget.iterations,
-                    }
+                    setattr(
+                        exc,
+                        "diagnostics",
+                        {
+                            "trajectory": retained,
+                            "usage": sdk_usage(session, incomplete=True),
+                            "iterations": budget.iterations,
+                        },
+                    )
                 raise
             finally:
                 session.close()
@@ -485,10 +489,14 @@ class LocalBackend:
             }
         except BaseException as exc:
             try:
-                exc.diagnostics = {
-                    "trajectory": self._trajectory(session, agent),
-                    "usage": sdk_usage(session, incomplete=True),
-                }
+                setattr(
+                    exc,
+                    "diagnostics",
+                    {
+                        "trajectory": self._trajectory(session, agent),
+                        "usage": sdk_usage(session, incomplete=True),
+                    },
+                )
             except Exception:
                 pass
             raise

@@ -116,6 +116,7 @@ def test_harbor_backend_retains_trial_directory(tmp_path, monkeypatch):
             return SimpleNamespace(
                 status="completed",
                 artifacts=artifacts,
+                usage={},
                 metadata={
                     "harbor_result": {},
                     "harbor_result_path": "trial-fake/result.json",

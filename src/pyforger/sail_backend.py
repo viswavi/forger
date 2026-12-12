@@ -13,7 +13,7 @@ import uuid
 from collections.abc import Callable
 from typing import Any
 
-from pyforger._sdk_install import SDK_COMMIT
+from pyforger._sdk_install import SDK_COMMIT, SDK_REQUIREMENT, TOOLS_REQUIREMENT
 from pyforger.agent_backend import (
     AgentRunResult,
     AgentSpec,
@@ -24,6 +24,7 @@ from pyforger.agent_backend import (
 )
 from pyforger.agent_backends import require_learner_runtime
 from pyforger.agent_diagnostics import trajectory
+from pyforger.artifacts import input_bytes
 from pyforger.measurements import Measurement
 from pyforger.sail_provision import create_sailbox
 from pyforger.usage import usage_record
@@ -116,8 +117,6 @@ class SailBackend:
         budget = SessionBudget(agent.max_iterations, task.timeout_s)
         image = sail.Image.from_registry(self.image)
         if agent.kind == "openhands-sdk":
-            from pyforger.sail_sdk import SDK_REQUIREMENT, TOOLS_REQUIREMENT
-
             image = image.pip_install(SDK_REQUIREMENT, TOOLS_REQUIREMENT)
         if task.packages:
             image = image.pip_install(*task.packages)
@@ -331,12 +330,12 @@ class SailBackend:
             diagnostics["iterations"] = budget.iterations
             return AgentRunResult(
                 status="failed",
-                files=collect(),
+                files=dict(collect()),
                 failure_kind="execution",
                 diagnostics=diagnostics,
             )
         except Exception as exc:
-            exc.diagnostics = diagnostics
+            setattr(exc, "diagnostics", diagnostics)
             raise
         finally:
             try:
@@ -407,7 +406,7 @@ open('result.json', 'w').write(json.dumps(result))
             ),
             AgentSpec(kind="oracle", solution="python3 -I worker.py"),
         )
-        value = json.loads(result.files["result.json"])
+        value = json.loads(input_bytes(result.files["result.json"]))
         if "error" in value:
             raise ProgramValidationError(value["error"])
         output = value["output"]

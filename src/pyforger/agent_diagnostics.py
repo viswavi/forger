@@ -4,24 +4,26 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from pyforger.artifacts import FileInput
     from pyforger.agent_backend import AgentSpec
+    from pyforger.artifacts import FileInput
 
 _SENSITIVE = re.compile(
     r"api.?key|token|secret|password|authorization|credential", re.IGNORECASE
 )
 _ASSIGNMENT = re.compile(
-    r"(?i)(?<![\w-])((?:[\w-]*(?:api[_-]?key|token|secret|password|authorization|credential)"
+    r"(?i)(?<![\w-])((?:[\w-]*(?:api[_-]?key|token|secret|password|"
+    r"authorization|credential)"
     r"[\w-]*)"
     r"[\"']?\s*[:=]\s*)(?:\"[^\"]*\"|'[^']*'|[^\s,;}]+)"
 )
 
 
 def credential_values(specs: Iterable[AgentSpec]) -> set[str]:
+    """Collect credentials from the environment and configured agent models."""
     secrets = {
         value for key, value in os.environ.items() if _SENSITIVE.search(key) and value
     }
@@ -57,13 +59,16 @@ def validate_artifact_bytes(
             block = tail + chunk
             if any(secret in block for secret in secrets):
                 raise ArtifactSafetyError(
-                    "Credential detected in output artifact. Remove credential literals "
+                    "Credential detected in output artifact. Remove credential "
+                    "literals "
                     "from all declared outputs; do not echo credentials in feedback."
                 )
             tail = block[-overlap:] if overlap else b""
 
 
-def sanitizer(specs: Iterable[AgentSpec], *, secrets: Iterable[str] = ()):
+def sanitizer(
+    specs: Iterable[AgentSpec], *, secrets: Iterable[str] = ()
+) -> Callable[[Any], Any]:
     """Snapshot every currently known concrete credential at persistence ingress."""
     secrets = credential_values(specs) | set(secrets)
 
@@ -73,7 +78,10 @@ def sanitizer(specs: Iterable[AgentSpec], *, secrets: Iterable[str] = ()):
             try:
                 from pyforger.evidence_journal import is_private_reference
             except ImportError:
-                is_private_reference = lambda _: False
+                return {
+                    key: "[REDACTED]" if _SENSITIVE.search(key) else redact(item)
+                    for key, item in value.items()
+                }
             if is_private_reference(value):
                 return value
             return {

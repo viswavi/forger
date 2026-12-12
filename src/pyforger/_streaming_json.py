@@ -4,22 +4,35 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable, Collection, Iterator
 from pathlib import Path
+from typing import Any, Protocol, TextIO
+
+_Token = tuple[str, str]
+
+
+class _TextSink(Protocol):
+    def write(self, text: str, /) -> object:
+        ...
 
 
 class JSONReader:
-    def __init__(self, stream):
+    """Read one token or selected value at a time from a text stream."""
+
+    def __init__(self, stream: TextIO) -> None:
+        """Start reading from the current stream position."""
         self.stream = stream
         self.buffer = ""
         self.position = 0
 
-    def _char(self):
+    def _char(self) -> str:
         if self.position == len(self.buffer):
             self.buffer = self.stream.read(65536)
             self.position = 0
         return self.buffer[self.position : self.position + 1]
 
-    def token(self, whitespace_target=None):
+    def token(self, whitespace_target: _TextSink | None = None) -> _Token:
+        """Read the next token, optionally copying whitespace to the sink."""
         while self._char():
             match = re.match(r"[ \t\r\n]+", self.buffer[self.position :])
             if match is None:
@@ -69,10 +82,11 @@ class JSONReader:
         json.loads(raw)
         return prefix, raw
 
-    def value(self, token=None):
+    def value(self, token: _Token | None = None) -> Any:
+        """Decode one complete JSON value."""
         _, raw = self.token() if token is None else token
         if raw == "{":
-            result = {}
+            result: dict[str, Any] = {}
             token = self.token()
             if token[1] == "}":
                 return result
@@ -88,21 +102,28 @@ class JSONReader:
                     raise ValueError("Invalid JSON object separator")
                 token = self.token()
         if raw == "[":
-            result = []
+            items: list[Any] = []
             token = self.token()
             if token[1] == "]":
-                return result
+                return items
             while True:
-                result.append(self.value(token))
+                items.append(self.value(token))
                 token = self.token()
                 if token[1] == "]":
-                    return result
+                    return items
                 if token[1] != ",":
                     raise ValueError("Invalid JSON array separator")
                 token = self.token()
         return json.loads(raw)
 
-    def rewrite(self, target, clean, sensitive, token=None):
+    def rewrite(
+        self,
+        target: _TextSink,
+        clean: Callable[[Any], Any],
+        sensitive: Callable[[str], bool],
+        token: _Token | None = None,
+    ) -> None:
+        """Copy a value while replacing sensitive fields and scalars."""
         prefix, raw = self.token(target) if token is None else token
         target.write(prefix)
         if raw not in ("{", "["):
@@ -144,11 +165,11 @@ class JSONReader:
 
 
 class _Discard:
-    def write(self, value):
+    def write(self, value: str, /) -> None:
         pass
 
 
-def trajectory_events(path: Path):
+def trajectory_events(path: Path) -> Iterator[Any]:
     """Read native top-level steps/events arrays one complete event at a time."""
     with path.open(encoding="utf-8") as stream:
         reader = JSONReader(stream)
@@ -180,7 +201,7 @@ def trajectory_events(path: Path):
             raise ValueError("Trailing trajectory content")
 
 
-def _events(reader, token):
+def _events(reader: JSONReader, token: _Token) -> Iterator[Any]:
     if token[1] != "[":
         raise ValueError("Harbor trajectory must contain a list of steps")
     token = reader.token()
@@ -196,7 +217,9 @@ def _events(reader, token):
         token = reader.token()
 
 
-def object_items(path: Path, array_keys=()):
+def object_items(
+    path: Path, array_keys: Collection[str] = ()
+) -> Iterator[tuple[str, Any]]:
     """Yield top-level values, expanding selected arrays one item at a time."""
     with path.open(encoding="utf-8") as stream:
         reader = JSONReader(stream)

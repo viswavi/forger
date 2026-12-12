@@ -95,7 +95,9 @@ def run_recorded_task(
     try:
         result = run_task(task, agent=agent, backend=backend, timeout_s=timeout_s)
         usage = result["usage"]
-        journal_memo: dict = {}
+        journal_memo: dict[
+            tuple[str, int, str] | tuple[str, int, str, int], dict[str, Any]
+        ] = {}
         diagnostics = _json_value(
             materialize_journals(
                 sanitizer([agent])(result["diagnostics"]), output, [agent], journal_memo

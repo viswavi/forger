@@ -386,7 +386,8 @@ def test_exact_provider_overflow_is_sdk_recoverable(monkeypatch, asynchronous):
     from pyforger._sdk_runtime import PromptBudgetLLM
 
     error = BadRequestError(
-        "Requested token count exceeds the model's maximum context length of 131072 tokens. You requested a total of 131906 tokens",
+        "Requested token count exceeds the model's maximum context length of 131072 "
+        "tokens. You requested a total of 131906 tokens",
         model="test",
         llm_provider="openai",
     )
@@ -412,6 +413,7 @@ def test_exact_provider_overflow_is_sdk_recoverable(monkeypatch, asynchronous):
 def test_hard_reset_retries_smaller_summaries_preserving_prefix(
     monkeypatch, asynchronous
 ):
+    """Verify hard reset retries smaller summaries preserving prefix."""
     import asyncio
 
     from completion import completion_server
@@ -458,6 +460,7 @@ def test_hard_reset_retries_smaller_summaries_preserving_prefix(
 
 
 def test_muse_tokenizer_counts_full_prompt_with_tools(tmp_path):
+    """Verify muse tokenizer counts full prompt with tools."""
     from pathlib import Path
 
     from openhands.sdk.llm import Message, TextContent
@@ -566,7 +569,8 @@ def test_provider_overflow_condenses_and_retries_real_sdk_loop(tmp_path, monkeyp
             tool_calls.append(kwargs)
             if len(tool_calls) == 2:
                 raise BadRequestError(
-                    "Requested token count exceeds the model's maximum context length of 131072 tokens",
+                    "Requested token count exceeds the model's maximum context "
+                    "length of 131072 tokens",
                     model="test",
                     llm_provider="openai",
                 )
@@ -610,6 +614,7 @@ def test_provider_overflow_condenses_and_retries_real_sdk_loop(tmp_path, monkeyp
 
 
 def test_non_context_provider_error_not_reclassified(monkeypatch):
+    """Verify non context provider error not reclassified."""
     from litellm.exceptions import BadRequestError
     from openhands.sdk import LLM
     from openhands.sdk.llm import Message, TextContent
@@ -645,6 +650,7 @@ def test_non_context_provider_error_not_reclassified(monkeypatch):
     ],
 )
 def test_installed_sdk_sglang_error_mapping(asynchronous, message, context_error):
+    """Verify installed sdk sglang error mapping."""
     import asyncio
 
     from litellm.exceptions import BadRequestError

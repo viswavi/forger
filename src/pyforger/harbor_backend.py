@@ -71,7 +71,8 @@ def _validate_packaged_inputs(task: WorkspaceTask, agent: AgentSpec) -> None:
                 block = tail + chunk
                 if any(secret in block for secret in secrets):
                     raise ArtifactSafetyError(
-                        "Credential detected in native task inputs; remove credential literals before execution"
+                        "Credential detected in native task inputs; remove "
+                        "credential literals before execution"
                     )
                 tail = block[-overlap:] if overlap else b""
 
@@ -89,7 +90,8 @@ def _package(
         for name in outputs
     ):
         raise ValueError(
-            "Harbor outputs must be explicit workspace artifacts, not reward or workspace root"
+            "Harbor outputs must be explicit workspace artifacts, "
+            "not reward or workspace root"
         )
     _validate_packaged_inputs(task, agent)
     root.mkdir()
@@ -182,7 +184,8 @@ def _package(
     (tests / "Dockerfile").write_text(
         "FROM python:3.12-slim\n"
         + installs
-        + "RUN mkdir -p /work /tests /logs/verifier && chmod 700 /tests /logs/verifier\n"
+        + "RUN mkdir -p /work /tests /logs/verifier "
+        "&& chmod 700 /tests /logs/verifier\n"
         "COPY . /tests\n"
         + ("COPY public /work\n" if task.files else "")
         + "RUN mkdir -p /opt/trusted && cp -r /tests/trusted/. /opt/trusted/ "
@@ -199,7 +202,8 @@ def _package(
             write_input(path, content)
         (tests / "test.sh").write_text(
             "#!/bin/sh\nset -eu\numask 077\nchmod 700 /tests /logs/verifier\n"
-            "rm -f /work/reward.txt /logs/verifier/reward.txt /logs/verifier/reward.json\n"
+            "rm -f /work/reward.txt /logs/verifier/reward.txt "
+            "/logs/verifier/reward.json\n"
             "touch /work/reward.txt && chmod 600 /work/reward.txt\n"
             "WORKSPACE=/work VERIFIER_DIR=/tests/verifier PYTHONSAFEPATH=1 sh -c "
             + shlex.quote("cd /work\n" + task.verifier)

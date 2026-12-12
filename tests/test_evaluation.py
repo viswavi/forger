@@ -216,6 +216,7 @@ def test_panel_preserves_mapping_and_dataclass_diagnostics(result_type):
 
 
 def test_panel_refuses_unpublished_private_evidence():
+    """Verify panel refuses unpublished private evidence."""
     from pyforger.evidence_journal import EvidenceJournal
 
     journal = EvidenceJournal()

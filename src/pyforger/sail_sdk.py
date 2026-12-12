@@ -15,6 +15,7 @@ import time
 import traceback
 import uuid
 from collections import deque
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import Path
@@ -427,7 +428,8 @@ class _DetachedConnection:
                             redact(getattr(result, "stderr", "")), self.secrets
                         )
                         raise ConnectionError(
-                            f"SDK socket client failed: exit_code={exit_code}; stderr={stderr}"
+                            f"SDK socket client failed: exit_code={exit_code}; "
+                            f"stderr={stderr}"
                         )
                     response = json.loads(raw)
                     if envelope.get("id", 0) > response["accepted"]:
@@ -497,7 +499,7 @@ def _retain_worker_log(
     """Retain the full worker log before terminating its box, plus a UI tail."""
     try:
 
-        def chunks():
+        def chunks() -> Iterator[bytes]:
             # Worker RedactedLog sanitizes before persistence, including forwarded
             # service/environment credentials registered by the private mailbox.
             if hasattr(worker.fs, "read_stream"):
@@ -619,7 +621,7 @@ def remote_sdk_session(
     diagnostics: dict[str, Any],
     *,
     require_outputs: bool = True,
-) -> Any:
+) -> Iterator[Callable[..., tuple[Any, Any]]]:
     """Own one real remote conversation across multiple host generation calls."""
     import sail
 
@@ -627,8 +629,9 @@ def remote_sdk_session(
     redaction_specs = [spec]
     credentials = credential_values([spec])
     active_journal: EvidenceJournal | None = None
+    call_id = uuid.uuid4().hex
     current: dict[str, Any] = {
-        "call_id": uuid.uuid4().hex,
+        "call_id": call_id,
         "turn_id": None,
         "conversation_id": None,
         "steps": [],
@@ -644,7 +647,7 @@ def remote_sdk_session(
         request = worker_request(spec, budget.remaining_s())
     except BaseException as exc:
         current["captured_at"] = time.time()
-        exc.diagnostics = dict(diagnostics)
+        setattr(exc, "diagnostics", dict(diagnostics))
         raise
     endpoint = request["llm"]["base_url"]
     if (
@@ -712,7 +715,7 @@ def remote_sdk_session(
         worker = create_worker()
     except BaseException as exc:
         current["captured_at"] = time.time()
-        exc.diagnostics = dict(diagnostics)
+        setattr(exc, "diagnostics", dict(diagnostics))
         raise
     writer: _FrameWriter | None = None
     attempt_record: dict[str, Any] = {}
@@ -980,7 +983,7 @@ def remote_sdk_session(
             next_validate: Any,
             next_max_repairs: int,
             next_spec: Any = None,
-        ) -> Any:
+        ) -> tuple[Any, Any]:
             nonlocal task, validate, max_repairs, spec, call_id, current
             usage_parts.clear()
             call_id = uuid.uuid4().hex
@@ -1032,7 +1035,6 @@ def remote_sdk_session(
                 spec = next_spec
             return run_session()
 
-        call_id = current["call_id"]
         yield run
     finally:
         active_error = sys.exc_info()[1]
@@ -1165,9 +1167,9 @@ def remote_sdk_session(
             ):
                 existing.setdefault("enclosing_sessions", []).append(dict(diagnostics))
             else:
-                active_error.diagnostics = {**existing, **diagnostics}
+                setattr(active_error, "diagnostics", {**existing, **diagnostics})
         elif cleanup_errors:
-            cleanup_errors[0].diagnostics = dict(diagnostics)
+            setattr(cleanup_errors[0], "diagnostics", dict(diagnostics))
             raise cleanup_errors[0]
 
 

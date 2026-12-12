@@ -482,9 +482,9 @@ class HarborTaskRunner:
                             ):
                                 value = getattr(trial, field, None)
                                 setattr(trial, field, min(value or left, left))
-                            trial.agent_environment.task_env_config.build_timeout_sec = min(
-                                trial.agent_environment.task_env_config.build_timeout_sec,
-                                left,
+                            env_config = trial.agent_environment.task_env_config
+                            env_config.build_timeout_sec = min(
+                                env_config.build_timeout_sec, left
                             )
                             trial.task.config.environment.build_timeout_sec = min(
                                 trial.task.config.environment.build_timeout_sec, left
@@ -674,11 +674,17 @@ def trial_outcome(rollout: HarborResult) -> dict[str, Any]:
                 **({"native_exception": exception} if exception else {}),
             }
     if exception:
-        if execution_path.is_file() and exception.get("exception_type") in {
-            "RewardFileNotFoundError",
-            "RewardFileEmptyError",
-            "VerifierOutputParseError",
-        }:
+        if (
+            execution_path.is_file()
+            and isinstance(exception, dict)
+            and isinstance(error_type := exception.get("exception_type"), str)
+            and error_type
+            in {
+                "RewardFileNotFoundError",
+                "RewardFileEmptyError",
+                "VerifierOutputParseError",
+            }
+        ):
             return {
                 **result,
                 "status": "failed",
