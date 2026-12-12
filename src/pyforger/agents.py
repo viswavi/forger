@@ -129,7 +129,9 @@ def generate_object(
     edit and have collected alongside ``output_name`` (which stays required);
     it defaults to just ``output_name`` for backward compatibility.
     """
-    declared_outputs = tuple(outputs) if outputs is not None else (output_name,)
+    declared_outputs = tuple(outputs or ())
+    if output_name not in declared_outputs:
+        declared_outputs = (output_name, *declared_outputs)
     executor = _default(backend)
     retries = getattr(executor, "retry_limit", None)
     if max_repairs is None:

@@ -239,7 +239,8 @@ def test_execution_errors_are_not_retried(inner):
 
 
 @pytest.mark.parametrize("inner", [False, True])
-def test_additional_outputs_are_collected(inner):
+@pytest.mark.parametrize("outputs", [("staged.json",), ("answer.json", "staged.json")])
+def test_additional_outputs_are_collected(inner, outputs):
     """Declared extra outputs are collected; the named output stays required."""
     backend = RecordingBackend()
 
@@ -262,12 +263,12 @@ def test_additional_outputs_are_collected(inner):
         backend=backend,
         inner_loop_validation=inner,
         max_repairs=0,
-        outputs=("answer.json", "staged.json"),
+        outputs=outputs,
     )
     assert result == {"accepted": True}
     assert backend.tasks[0].outputs == ("answer.json", "staged.json")
 
-    # The named output is still the only required one: extras may be absent.
+    # Missing the named output still fails.
     with pytest.raises(ValidationExhausted, match="Missing declared outputs"):
         agents.generate_object(
             "Produce answer.json",
@@ -279,6 +280,5 @@ def test_additional_outputs_are_collected(inner):
             inner_loop_validation=inner,
             max_attempts=1,
             max_repairs=0,
-            outputs=("answer.json", "staged.json"),
+            outputs=outputs,
         )
-
